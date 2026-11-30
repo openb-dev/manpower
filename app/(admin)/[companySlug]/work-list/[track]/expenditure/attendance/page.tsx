@@ -195,21 +195,34 @@ export default function WorkExpenditureAttendancePage() {
         if (attendance.companyName) setCompanyName(attendance.companyName);
         setContracts(crm?.contracts || []);
 
-        const loaded = (attendance.rows || []).map((row: any) => ({
-          rowKey: `lab-${row.id}`,
-          id: row.id,
-          fullName: row.fullName || "",
-          designation: row.designation || "",
-          wagePerDay: row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay),
-          jobDescription: row.jobDescription || "",
-          dayJobs: { ...(row.dayJobs || {}) },
-          markCodes: { ...(row.markCodes || {}) },
-          presentDays: Number(row.presentDays || 0),
-          absentDays: Number(row.absentDays || 0),
-          payableDays: Number(row.payableDays || 0),
-          totalWorkingDay: Number(row.totalWorkingDay ?? row.presentDays ?? 0),
-          totalPresent: Number(row.totalPresent ?? row.presentDays ?? 0),
-        })) as SheetRow[];
+        const loaded = (attendance.rows || []).map((row: any) => {
+          const dayJobs = { ...(row.dayJobs || {}) } as Record<string, string>;
+          const dayJobValues = new Set(
+            Object.values(dayJobs)
+              .map((v) => String(v || "").trim().toLowerCase())
+              .filter(Boolean),
+          );
+          // Job Description column = month/person note (PDF "-"); day jobs stay under dates only
+          let jobDescription = String(row.jobDescription || "").trim();
+          if (jobDescription && dayJobValues.has(jobDescription.toLowerCase())) {
+            jobDescription = "";
+          }
+          return {
+            rowKey: `lab-${row.id}`,
+            id: row.id,
+            fullName: row.fullName || "",
+            designation: row.designation || "",
+            wagePerDay: row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay),
+            jobDescription,
+            dayJobs,
+            markCodes: { ...(row.markCodes || {}) },
+            presentDays: Number(row.presentDays || 0),
+            absentDays: Number(row.absentDays || 0),
+            payableDays: Number(row.payableDays || 0),
+            totalWorkingDay: Number(row.totalWorkingDay ?? row.presentDays ?? 0),
+            totalPresent: Number(row.totalPresent ?? row.presentDays ?? 0),
+          };
+        }) as SheetRow[];
 
         setRows(loaded.length ? loaded : [newEmptyRow()]);
         setSelected(new Set());
@@ -638,8 +651,11 @@ export default function WorkExpenditureAttendancePage() {
                 <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[72px]">
                   wages
                 </th>
-                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[120px]">
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[120px] leading-tight">
                   Job Description
+                  <div className="font-normal text-[8px] text-slate-500 normal-case tracking-normal">
+                    (this month)
+                  </div>
                 </th>
                 <th colSpan={days.length} className="border border-slate-400 p-1.5 text-center">
                   Date
@@ -712,8 +728,16 @@ export default function WorkExpenditureAttendancePage() {
                       className={`${cellInput} min-w-[64px] text-right font-mono`}
                     />
                   </td>
-                  <td className="border border-slate-400 p-1 text-center align-middle min-w-[72px] text-slate-500">
-                    {row.jobDescription.trim() || "-"}
+                  <td className="border border-slate-400 p-0.5 align-top min-w-[110px] max-w-[140px]">
+                    <textarea
+                      value={row.jobDescription}
+                      onChange={(e) => patchRow(row.rowKey, { jobDescription: e.target.value })}
+                      onBlur={() => void persistPerson(row.rowKey)}
+                      rows={3}
+                      placeholder="-"
+                      title="This month’s job description (not the per-day room work)"
+                      className={`${cellInput} min-w-[100px] resize-y min-h-[4.5rem] leading-snug`}
+                    />
                   </td>
                   {days.map((day) => {
                     const mark = row.markCodes?.[String(day)] || "";

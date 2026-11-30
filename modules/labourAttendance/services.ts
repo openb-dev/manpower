@@ -199,17 +199,20 @@ export async function saveLabourAttendanceMark({
   const dayKey = String(dayNum);
   const nextMark = String(mark || "").trim();
   const dayJob = String(jobDescription || "").trim();
-  const fields = rowFields({
+  // Day mark save must not overwrite the person/month Job Description column.
+  const baseFields = {
     track,
     monthKey,
-    nameOfWork,
-    departmentName,
-    location,
+    nameOfWork: String(nameOfWork || "").trim(),
+    departmentName: String(departmentName || "").trim(),
+    location: String(location || "").trim(),
     fullName: name,
-    designation,
-    wagePerDay,
-    jobDescription: "",
-  });
+    designation: String(designation || "").trim(),
+    wagePerDay: (() => {
+      const wage = parseWage(wagePerDay);
+      return wage == null ? null : new Prisma.Decimal(wage);
+    })(),
+  };
 
   if (rowId) {
     const existing = await prisma.labourAttendanceRow.findFirst({
@@ -227,7 +230,7 @@ export async function saveLabourAttendanceMark({
     const row = await prisma.labourAttendanceRow.update({
       where: { id: rowId },
       data: {
-        ...fields,
+        ...baseFields,
         marks: markCodes,
         dayJobs,
         sortOrder: sortOrder ?? existing.sortOrder,
@@ -248,7 +251,8 @@ export async function saveLabourAttendanceMark({
   const row = await prisma.labourAttendanceRow.create({
     data: {
       companyId,
-      ...fields,
+      ...baseFields,
+      jobDescription: "",
       marks: markCodes,
       dayJobs,
       sortOrder: sortOrder ?? count,

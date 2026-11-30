@@ -82,7 +82,7 @@ export default function DayMarkPicker({
 
               <label className="block mb-2">
                 <span className="text-[10px] font-bold text-slate-600 px-0.5">
-                  Job Description <span className="font-normal text-slate-400">(this day · optional)</span>
+                  Work under this day <span className="font-normal text-slate-400">(optional · shows under the date)</span>
                 </span>
                 <textarea
                   value={jobDraft}

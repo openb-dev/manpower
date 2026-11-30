@@ -14,6 +14,7 @@ export type LabourPaymentExportLine = {
   actualPayment: number;
   totalPaymentDone: number;
   balance: number;
+  remarks?: string;
 };
 
 function saveBlob(blob: Blob, filename: string) {
@@ -25,20 +26,12 @@ function saveBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function money(value: number) {
-  return Number(value || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export async function downloadLabourPaymentExcel({
   companyName,
   companyAddress,
   nameOfWork,
   department,
   location,
-  remarks,
   lines,
 }: {
   companyName: string;
@@ -46,7 +39,6 @@ export async function downloadLabourPaymentExcel({
   nameOfWork?: string;
   department?: string;
   location?: string;
-  remarks?: string;
   lines: LabourPaymentExportLine[];
 }) {
   const workbook = new ExcelJS.Workbook();
@@ -54,7 +46,14 @@ export async function downloadLabourPaymentExcel({
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
   });
 
-  const lastCol = 13;
+  // Client PDF: 14 cols — Employee(3) Period(2) Billing(3) Payment(5) Remarks(1)
+  const lastCol = 14;
+  const thin = {
+    top: { style: "thin" as const },
+    left: { style: "thin" as const },
+    bottom: { style: "thin" as const },
+    right: { style: "thin" as const },
+  };
   const title = (row: number, text: string, bold = false, size = 11) => {
     sheet.mergeCells(row, 1, row, lastCol);
     const cell = sheet.getCell(row, 1);
@@ -66,16 +65,15 @@ export async function downloadLabourPaymentExcel({
   title(1, companyName, true, 14);
   if (companyAddress) title(2, companyAddress, false, 8);
   title(3, `Name Of Work: ${nameOfWork || ""}`, false, 10);
-  title(4, `Department Name: ${department || ""}   |   Location: ${location || ""}`, false, 9);
-  if (remarks) title(5, `Remarks: ${remarks}`, false, 9);
+  title(4, `Department Name : ${department || ""}`, false, 9);
+  title(5, `Location: ${location || ""}`, false, 9);
 
-  // Group headers
-  const g = sheet.addRow([
+  const groupRow = 6;
+  sheet.getRow(groupRow).values = [
     "Employee details",
     "",
     "",
     "Period",
-    "",
     "",
     "Total Billing Details",
     "",
@@ -84,22 +82,22 @@ export async function downloadLabourPaymentExcel({
     "",
     "",
     "",
-  ]);
-  sheet.mergeCells(6, 1, 6, 3);
-  sheet.mergeCells(6, 4, 6, 6);
-  sheet.mergeCells(6, 7, 6, 9);
-  sheet.mergeCells(6, 10, 6, 13);
-  g.eachCell((cell) => {
+    "",
+    "Remarks",
+  ];
+  sheet.mergeCells(groupRow, 1, groupRow, 3);
+  sheet.mergeCells(groupRow, 4, groupRow, 5);
+  sheet.mergeCells(groupRow, 6, groupRow, 8);
+  sheet.mergeCells(groupRow, 9, groupRow, 13);
+  sheet.mergeCells(groupRow, 14, groupRow + 1, 14);
+  sheet.getRow(groupRow).eachCell((cell) => {
     cell.font = { bold: true, size: 9, name: "Calibri" };
-    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
-    cell.border = {
-      top: { style: "thin" },
-      left: { style: "thin" },
-      bottom: { style: "thin" },
-      right: { style: "thin" },
-    };
+    cell.border = thin;
   });
+  sheet.getCell(groupRow, 14).border = thin;
+  sheet.getCell(groupRow + 1, 14).border = thin;
 
   const headers = [
     "SL No.",
@@ -115,32 +113,23 @@ export async function downloadLabourPaymentExcel({
     "Actual Payment Done",
     "Total Payment Done",
     "Balance",
+    "Remarks",
   ];
-  const headerRow = sheet.addRow(headers);
+  const headerRow = sheet.getRow(7);
+  headerRow.values = headers;
+  headerRow.height = 28;
   headerRow.eachCell((cell) => {
     cell.font = { bold: true, size: 8, name: "Calibri" };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
-    cell.border = {
-      top: { style: "thin" },
-      left: { style: "thin" },
-      bottom: { style: "thin" },
-      right: { style: "thin" },
-    };
+    cell.border = thin;
   });
-  headerRow.height = 28;
 
   let sumAmount = 0;
   let sumDone = 0;
-  let sumBalance = 0;
 
   lines.forEach((line) => {
     sumAmount += Number(line.amount || 0);
-    // Footer in PDF uses last cumulative totals of Total Payment Amount / Done / Balance across sheet
-    // Client PDF shows Total = under Total Payment Amount, Total Payment Done, Balance as last running values sum of amounts etc.
-    // Looking at PDF footer: 25000, 30000, -5000 — those are the last person's final running totals OR sum of amounts and sum of actual and overall balance.
-    // Amounts: 15000+5000+5000=25000, Actual: 5000+10000+15000=30000, Balance overall = 25000-30000=-5000
-    // So footer = sum of Amount, sum of Actual Payment Done, and sum(Amount)-sum(Actual)
     sumDone += Number(line.actualPayment || 0);
     const row = sheet.addRow([
       line.personNo,
@@ -156,59 +145,24 @@ export async function downloadLabourPaymentExcel({
       Number(line.actualPayment || 0),
       Number(line.totalPaymentDone || 0),
       Number(line.balance || 0),
+      line.remarks || "",
     ]);
     row.eachCell((cell, col) => {
       cell.font = { size: 8, name: "Calibri" };
-      cell.border = {
-        top: { style: "thin" },
-        left: { style: "thin" },
-        bottom: { style: "thin" },
-        right: { style: "thin" },
-      };
+      cell.border = thin;
       cell.alignment = {
-        horizontal: col === 2 || col === 3 ? "left" : "center",
+        horizontal: col === 2 || col === 3 || col === 14 ? "left" : "center",
         vertical: "middle",
       };
-      if ([7, 8, 9, 11, 12, 13].includes(col)) {
-        cell.numFmt = "#,##0.00";
-      }
+      if ([7, 8, 9, 11, 12, 13].includes(col)) cell.numFmt = "#,##0.00";
     });
   });
 
-  sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
-
-  const footer = sheet.addRow([
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "Total =",
-    money(sumAmount),
-    "",
-    "",
-    money(sumDone),
-    "",
-    money(sumBalance),
-  ]);
-  // Match PDF: Total under Total Payment Amount, Total Payment Done, Balance
-  // Adjust: put totals in cols 9, 12, 13
-  footer.getCell(7).value = "";
-  footer.getCell(8).value = "";
-  footer.getCell(9).value = sumAmount;
-  footer.getCell(11).value = "";
-  footer.getCell(12).value = sumDone;
-  footer.getCell(13).value = sumBalance;
-  footer.getCell(5).value = "Total =";
+  const sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
+  const footer = sheet.addRow(["", "", "", "", "", "", "", "Total =", sumAmount, "", "", sumDone, sumBalance, ""]);
   footer.eachCell((cell) => {
     cell.font = { bold: true, size: 8, name: "Calibri" };
-    cell.border = {
-      top: { style: "thin" },
-      left: { style: "thin" },
-      bottom: { style: "thin" },
-      right: { style: "thin" },
-    };
+    cell.border = thin;
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
   });
@@ -216,7 +170,7 @@ export async function downloadLabourPaymentExcel({
     footer.getCell(c).numFmt = "#,##0.00";
   });
 
-  [6, 18, 14, 11, 11, 10, 11, 11, 14, 12, 12, 12, 11].forEach((w, i) => {
+  [6, 16, 12, 11, 11, 10, 11, 11, 14, 12, 12, 12, 11, 14].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 

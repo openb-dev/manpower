@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
-import { Banknote, Download, Plus, Trash2 } from "lucide-react";
+import { Banknote, Download, FileText, Plus, Trash2 } from "lucide-react";
 import {
   loadCrmBook,
   loadLabourPaymentBook,
@@ -13,6 +13,7 @@ import {
 import { friendlyPublicError } from "@/lib/publicErrors";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
 import { downloadLabourPaymentExcel } from "@/lib/downloadLabourPaymentExcel";
+import { downloadLabourPaymentPdf } from "@/lib/downloadLabourPaymentPdf";
 import { withRunningTotals } from "@/lib/labourPaymentMath";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -28,6 +29,7 @@ type PaymentLine = {
   ratePerDay: string;
   paymentDate: string;
   actualPayment: string;
+  remarks: string;
   amount: number;
   totalPaymentAmount: number;
   totalPaymentDone: number;
@@ -62,6 +64,7 @@ function newEmptyLine(personNo: number, fromDate: string, toDate: string): Payme
     ratePerDay: "",
     paymentDate: "",
     actualPayment: "",
+    remarks: "",
     amount: 0,
     totalPaymentAmount: 0,
     totalPaymentDone: 0,
@@ -103,7 +106,6 @@ export default function LabourPaymentPage() {
   const [nameOfWork, setNameOfWork] = useState("");
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
-  const [remarks, setRemarks] = useState("");
   const [companyAddress, setCompanyAddress] = useState(DEFAULT_ADDRESS);
   const [contracts, setContracts] = useState<any[]>([]);
   const [lines, setLines] = useState<PaymentLine[]>([]);
@@ -145,6 +147,7 @@ export default function LabourPaymentPage() {
         ratePerDay: line.ratePerDay == null ? "" : String(line.ratePerDay),
         paymentDate: line.paymentDate || "",
         actualPayment: line.actualPayment == null ? "" : String(line.actualPayment),
+        remarks: line.remarks || "",
         amount: Number(line.amount || 0),
         totalPaymentAmount: Number(line.totalPaymentAmount || 0),
         totalPaymentDone: Number(line.totalPaymentDone || 0),
@@ -161,7 +164,7 @@ export default function LabourPaymentPage() {
         departmentName: department,
         location,
         companyAddress,
-        remarks,
+        remarks: "",
       }),
       loadCrmBook(companySlug).catch(() => null),
     ])
@@ -179,7 +182,7 @@ export default function LabourPaymentPage() {
             departmentName: department,
             location,
             companyAddress,
-            remarks,
+            remarks: "",
           }).then((synced) => {
             setFromDate(synced.from || book.from || "");
             setToDate(synced.to || book.to || "");
@@ -245,7 +248,7 @@ export default function LabourPaymentPage() {
         nameOfWork,
         departmentName: department,
         location,
-        remarks,
+        remarks: line.remarks,
         companyAddress,
         personNo: line.personNo,
         fullName: line.fullName.trim(),
@@ -352,42 +355,79 @@ export default function LabourPaymentPage() {
           <button
             type="button"
             disabled={!lines.some((l) => l.fullName.trim())}
-            onClick={() =>
+            onClick={() => {
+              const exportLines = lines
+                .filter((l) => l.fullName.trim())
+                .map((l) => ({
+                  personNo: l.personNo,
+                  fullName: l.fullName,
+                  designation: l.designation,
+                  fromDate: l.fromDate,
+                  toDate: l.toDate,
+                  workingDays: Number(l.workingDays) || 0,
+                  ratePerDay: Number(l.ratePerDay) || 0,
+                  amount: l.amount,
+                  totalPaymentAmount: l.totalPaymentAmount,
+                  paymentDate: l.paymentDate,
+                  actualPayment: Number(l.actualPayment) || 0,
+                  totalPaymentDone: l.totalPaymentDone,
+                  balance: l.balance,
+                  remarks: l.remarks,
+                }));
               void downloadLabourPaymentExcel({
                 companyName,
                 companyAddress,
                 nameOfWork,
                 department,
                 location,
-                remarks,
-                lines: lines
-                  .filter((l) => l.fullName.trim())
-                  .map((l) => ({
-                    personNo: l.personNo,
-                    fullName: l.fullName,
-                    designation: l.designation,
-                    fromDate: l.fromDate,
-                    toDate: l.toDate,
-                    workingDays: Number(l.workingDays) || 0,
-                    ratePerDay: Number(l.ratePerDay) || 0,
-                    amount: l.amount,
-                    totalPaymentAmount: l.totalPaymentAmount,
-                    paymentDate: l.paymentDate,
-                    actualPayment: Number(l.actualPayment) || 0,
-                    totalPaymentDone: l.totalPaymentDone,
-                    balance: l.balance,
-                  })),
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-lg disabled:opacity-50"
+                lines: exportLines,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 border border-emerald-300 text-emerald-900 text-[11px] font-bold rounded-lg disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden />
             Download Excel
           </button>
+          <button
+            type="button"
+            disabled={!lines.some((l) => l.fullName.trim())}
+            onClick={() => {
+              const exportLines = lines
+                .filter((l) => l.fullName.trim())
+                .map((l) => ({
+                  personNo: l.personNo,
+                  fullName: l.fullName,
+                  designation: l.designation,
+                  fromDate: l.fromDate,
+                  toDate: l.toDate,
+                  workingDays: Number(l.workingDays) || 0,
+                  ratePerDay: Number(l.ratePerDay) || 0,
+                  amount: l.amount,
+                  totalPaymentAmount: l.totalPaymentAmount,
+                  paymentDate: l.paymentDate,
+                  actualPayment: Number(l.actualPayment) || 0,
+                  totalPaymentDone: l.totalPaymentDone,
+                  balance: l.balance,
+                  remarks: l.remarks,
+                }));
+              void downloadLabourPaymentPdf({
+                companyName,
+                companyAddress,
+                nameOfWork,
+                department,
+                location,
+                lines: exportLines,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 border border-rose-300 text-rose-900 text-[11px] font-bold rounded-lg disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden />
+            Download PDF
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-xl p-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 bg-white border border-slate-200 rounded-xl p-4">
         <label className="text-xs font-bold text-slate-700 block">
           Month
           <input
@@ -425,16 +465,7 @@ export default function LabourPaymentPage() {
             className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           />
         </label>
-        <label className="text-xs font-bold text-slate-700 block md:col-span-2">
-          Remarks
-          <input
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-            placeholder="Optional"
-          />
-        </label>
-        <label className="text-xs font-bold text-slate-700 block md:col-span-2 xl:col-span-3">
+        <label className="text-xs font-bold text-slate-700 block md:col-span-2 xl:col-span-4">
           Address
           <textarea
             value={companyAddress}
@@ -451,22 +482,25 @@ export default function LabourPaymentPage() {
         <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
       ) : (
         <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
-          <table className="min-w-[1600px] w-max text-[10px] text-slate-800 border-collapse">
+          <table className="min-w-[1700px] w-max text-[10px] text-slate-800 border-collapse">
             <thead>
               <tr className="bg-emerald-50">
                 <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
                   Employee details
                 </th>
-                <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
+                <th colSpan={2} className="border border-slate-400 p-1.5 text-center">
                   Period
                 </th>
                 <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
                   Total Billing Details
                 </th>
-                <th colSpan={4} className="border border-slate-400 p-1.5 text-center">
+                <th colSpan={5} className="border border-slate-400 p-1.5 text-center">
                   Payment Details
                 </th>
-                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[88px]">
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
+                  Remarks
+                </th>
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[72px]">
                   Actions
                 </th>
               </tr>
@@ -589,6 +623,15 @@ export default function LabourPaymentPage() {
                   >
                     {moneyText(line.balance)}
                   </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.remarks}
+                      onChange={(e) => patchLine(line.rowKey, { remarks: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="-"
+                      className={cell}
+                    />
+                  </td>
                   <td className="border border-slate-400 p-1 text-center">
                     <div className="inline-flex items-center gap-1">
                       <button
@@ -613,13 +656,11 @@ export default function LabourPaymentPage() {
                 </tr>
               ))}
               <tr className="bg-emerald-50 font-bold">
-                <td className="border border-slate-400 p-1.5 text-right" colSpan={7}>
-                  Total =
-                </td>
-                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.amount)}</td>
+                <td className="border border-slate-400 p-1.5" colSpan={7} />
+                <td className="border border-slate-400 p-1.5 text-center">Total =</td>
                 <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.amount)}</td>
                 <td className="border border-slate-400 p-1.5" />
-                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.actual)}</td>
+                <td className="border border-slate-400 p-1.5" />
                 <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.actual)}</td>
                 <td
                   className={`border border-slate-400 p-1.5 text-right font-mono ${
@@ -628,6 +669,7 @@ export default function LabourPaymentPage() {
                 >
                   {moneyText(totals.balance)}
                 </td>
+                <td className="border border-slate-400 p-1.5" />
                 <td className="border border-slate-400 p-1.5" />
               </tr>
             </tbody>

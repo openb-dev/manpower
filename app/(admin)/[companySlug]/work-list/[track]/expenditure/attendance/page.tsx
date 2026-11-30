@@ -678,7 +678,7 @@ export default function WorkExpenditureAttendancePage() {
               </tr>
               <tr className="bg-slate-50">
                 {days.map((day) => (
-                  <th key={day} className="border border-slate-400 p-1 text-center min-w-[36px] w-[36px] font-mono">
+                  <th key={day} className="border border-slate-400 p-1 text-center min-w-[48px] font-mono">
                     {day}
                   </th>
                 ))}
@@ -728,15 +728,15 @@ export default function WorkExpenditureAttendancePage() {
                       className={`${cellInput} min-w-[64px] text-right font-mono`}
                     />
                   </td>
-                  <td className="border border-slate-400 p-0.5 align-top min-w-[110px] max-w-[140px]">
+                  <td className="border border-slate-400 p-0.5 align-middle min-w-[140px] max-w-[180px]">
                     <textarea
                       value={row.jobDescription}
                       onChange={(e) => patchRow(row.rowKey, { jobDescription: e.target.value })}
                       onBlur={() => void persistPerson(row.rowKey)}
-                      rows={3}
+                      rows={2}
                       placeholder="-"
-                      title="This month’s job description (not the per-day room work)"
-                      className={`${cellInput} min-w-[100px] resize-y min-h-[4.5rem] leading-snug`}
+                      title="This month’s job description"
+                      className={`${cellInput} min-w-[120px] resize-y min-h-[2.5rem] leading-snug`}
                     />
                   </td>
                   {days.map((day) => {
@@ -744,7 +744,7 @@ export default function WorkExpenditureAttendancePage() {
                     const dayJob = row.dayJobs?.[String(day)] || "";
                     const cellBusy = busy === `${row.rowKey}-${day}`;
                     return (
-                      <td key={day} className="border border-slate-400 p-0.5 text-center align-top min-w-[36px] w-[36px]">
+                      <td key={day} className="border border-slate-400 p-0.5 text-center align-middle min-w-[48px]">
                         <DayMarkPicker
                           value={mark}
                           jobDescription={dayJob}
@@ -752,21 +752,6 @@ export default function WorkExpenditureAttendancePage() {
                           ariaLabel={`Day ${day}`}
                           onChange={(next, job) => void onMarkChange(row, day, next, job)}
                         />
-                        <div className="mt-0.5 h-[88px] flex items-end justify-center overflow-hidden">
-                          {dayJob ? (
-                            <span
-                              className="inline-block text-[7px] leading-none text-slate-700"
-                              style={{
-                                writingMode: "vertical-rl",
-                                transform: "rotate(180deg)",
-                                maxHeight: "86px",
-                              }}
-                              title={dayJob}
-                            >
-                              {dayJob}
-                            </span>
-                          ) : null}
-                        </div>
                       </td>
                     );
                   })}

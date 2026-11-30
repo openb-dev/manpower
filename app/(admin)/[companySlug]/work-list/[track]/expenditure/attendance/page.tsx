@@ -651,11 +651,8 @@ export default function WorkExpenditureAttendancePage() {
                 <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[72px]">
                   wages
                 </th>
-                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[120px] leading-tight">
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
                   Job Description
-                  <div className="font-normal text-[8px] text-slate-500 normal-case tracking-normal">
-                    (this month)
-                  </div>
                 </th>
                 <th colSpan={days.length} className="border border-slate-400 p-1.5 text-center">
                   Date
@@ -686,151 +683,191 @@ export default function WorkExpenditureAttendancePage() {
             </thead>
             <tbody>
               {rows.map((row, i) => (
-                <tr key={row.rowKey} className="hover:bg-emerald-50/30">
-                  <td className="border border-slate-400 p-1 text-center">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(row.rowKey)}
-                      onChange={() => toggleSelect(row.rowKey)}
-                      disabled={!row.fullName.trim() && !row.id}
-                      aria-label={`Select ${row.fullName || `row ${i + 1}`}`}
-                    />
-                  </td>
-                  <td className="border border-slate-400 p-1 text-center">{i + 1}</td>
-                  <td className="border border-slate-400 p-0.5 min-w-[140px]">
-                    <input
-                      value={row.fullName}
-                      onChange={(e) => patchRow(row.rowKey, { fullName: e.target.value })}
-                      onBlur={() => void persistPerson(row.rowKey)}
-                      placeholder="Name"
-                      className={`${cellInput} min-w-[120px]`}
-                    />
-                  </td>
-                  <td className="border border-slate-400 p-0.5">
-                    <input
-                      value={row.designation}
-                      onChange={(e) => patchRow(row.rowKey, { designation: e.target.value })}
-                      onBlur={() => void persistPerson(row.rowKey)}
-                      placeholder="Designation"
-                      className={`${cellInput} min-w-[100px]`}
-                    />
-                  </td>
-                  <td className="border border-slate-400 p-0.5">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="0.01"
-                      value={row.wagePerDay}
-                      onChange={(e) => patchRow(row.rowKey, { wagePerDay: e.target.value })}
-                      onBlur={() => void persistPerson(row.rowKey)}
-                      placeholder="0"
-                      className={`${cellInput} min-w-[64px] text-right font-mono`}
-                    />
-                  </td>
-                  <td className="border border-slate-400 p-0.5 align-middle min-w-[140px] max-w-[180px]">
-                    <textarea
-                      value={row.jobDescription}
-                      onChange={(e) => patchRow(row.rowKey, { jobDescription: e.target.value })}
-                      onBlur={() => void persistPerson(row.rowKey)}
-                      rows={2}
-                      placeholder="-"
-                      title="This month’s job description"
-                      className={`${cellInput} min-w-[120px] resize-y min-h-[2.5rem] leading-snug`}
-                    />
-                  </td>
-                  {days.map((day) => {
-                    const mark = row.markCodes?.[String(day)] || "";
-                    const dayJob = row.dayJobs?.[String(day)] || "";
-                    const cellBusy = busy === `${row.rowKey}-${day}`;
-                    return (
-                      <td key={day} className="border border-slate-400 p-0.5 text-center align-middle min-w-[48px]">
-                        <DayMarkPicker
-                          value={mark}
-                          jobDescription={dayJob}
-                          disabled={cellBusy}
-                          ariaLabel={`Day ${day}`}
-                          onChange={(next, job) => void onMarkChange(row, day, next, job)}
-                        />
-                      </td>
-                    );
-                  })}
-                  <td className="border border-slate-400 p-1 text-center font-mono font-bold">{daysInMonth}</td>
-                  <td className="border border-slate-400 p-1 text-center font-mono text-emerald-700">
-                    {row.totalPresent || 0}
-                  </td>
-                  <td className="border border-slate-400 p-1 text-center font-mono text-rose-700">
-                    {row.absentDays || 0}
-                  </td>
-                  <td className="border border-slate-400 p-1 text-center font-mono font-bold">
-                    {row.totalWorkingDay || 0}
-                  </td>
-                  <td className="border border-slate-400 p-1 text-center relative">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={!row.fullName.trim()}
-                        onClick={() => setViewRowKey(row.rowKey)}
-                        className="inline-flex text-blue-700 hover:text-blue-900 disabled:opacity-40"
-                        title="View"
-                        aria-label="View"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                      <div className="relative">
+                <React.Fragment key={row.rowKey}>
+                  {/* Mark row — same as client PDF */}
+                  <tr className="hover:bg-emerald-50/30">
+                    <td rowSpan={2} className="border border-slate-400 p-1 text-center align-top">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.rowKey)}
+                        onChange={() => toggleSelect(row.rowKey)}
+                        disabled={!row.fullName.trim() && !row.id}
+                        aria-label={`Select ${row.fullName || `row ${i + 1}`}`}
+                      />
+                    </td>
+                    <td rowSpan={2} className="border border-slate-400 p-1 text-center align-top">
+                      {i + 1}
+                    </td>
+                    <td rowSpan={2} className="border border-slate-400 p-0.5 align-top min-w-[140px]">
+                      <input
+                        value={row.fullName}
+                        onChange={(e) => patchRow(row.rowKey, { fullName: e.target.value })}
+                        onBlur={() => void persistPerson(row.rowKey)}
+                        placeholder="Name"
+                        className={`${cellInput} min-w-[120px]`}
+                      />
+                    </td>
+                    <td rowSpan={2} className="border border-slate-400 p-0.5 align-top">
+                      <input
+                        value={row.designation}
+                        onChange={(e) => patchRow(row.rowKey, { designation: e.target.value })}
+                        onBlur={() => void persistPerson(row.rowKey)}
+                        placeholder="Designation"
+                        className={`${cellInput} min-w-[100px]`}
+                      />
+                    </td>
+                    <td rowSpan={2} className="border border-slate-400 p-0.5 align-top">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="0.01"
+                        value={row.wagePerDay}
+                        onChange={(e) => patchRow(row.rowKey, { wagePerDay: e.target.value })}
+                        onBlur={() => void persistPerson(row.rowKey)}
+                        placeholder="0"
+                        className={`${cellInput} min-w-[64px] text-right font-mono`}
+                      />
+                    </td>
+                    <td className="border border-slate-400 p-0.5 text-center align-middle min-w-[100px]">
+                      <input
+                        value={row.jobDescription}
+                        onChange={(e) => patchRow(row.rowKey, { jobDescription: e.target.value })}
+                        onBlur={() => void persistPerson(row.rowKey)}
+                        placeholder="-"
+                        title="Month job description (PDF Job Description cell)"
+                        className={`${cellInput} text-center`}
+                      />
+                    </td>
+                    {days.map((day) => {
+                      const mark = row.markCodes?.[String(day)] || "";
+                      const dayJob = row.dayJobs?.[String(day)] || "";
+                      const cellBusy = busy === `${row.rowKey}-${day}`;
+                      return (
+                        <td key={`m-${day}`} className="border border-slate-400 p-0.5 text-center align-middle min-w-[48px]">
+                          <DayMarkPicker
+                            value={mark}
+                            jobDescription={dayJob}
+                            disabled={cellBusy}
+                            ariaLabel={`Day ${day}`}
+                            onChange={(next, job) => void onMarkChange(row, day, next, job)}
+                          />
+                        </td>
+                      );
+                    })}
+                    <td className="border border-slate-400 p-1 text-center font-mono font-bold">{daysInMonth}</td>
+                    <td className="border border-slate-400 p-1 text-center font-mono text-emerald-700">
+                      {row.totalPresent || 0}
+                    </td>
+                    <td className="border border-slate-400 p-1 text-center font-mono text-rose-700">
+                      {row.absentDays || 0}
+                    </td>
+                    <td className="border border-slate-400 p-1 text-center font-mono font-bold">
+                      {row.totalWorkingDay || 0}
+                    </td>
+                    <td rowSpan={2} className="border border-slate-400 p-1 text-center align-top relative">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          disabled={!row.fullName.trim() || Boolean(exportBusy)}
-                          onClick={() => setRowMenuKey((k) => (k === row.rowKey ? null : row.rowKey))}
-                          className="inline-flex text-emerald-700 hover:text-emerald-900 disabled:opacity-40"
-                          title="Download"
-                          aria-label="Download"
+                          disabled={!row.fullName.trim()}
+                          onClick={() => setViewRowKey(row.rowKey)}
+                          className="inline-flex text-blue-700 hover:text-blue-900 disabled:opacity-40"
+                          title="View"
+                          aria-label="View"
                         >
-                          <Download className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                         </button>
-                        {rowMenuKey === row.rowKey ? (
-                          <div className="absolute right-0 top-full mt-1 z-20 w-36 rounded-lg border border-slate-200 bg-white shadow-lg p-1 text-left">
-                            <button
-                              type="button"
-                              className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-emerald-50"
-                              onClick={() => void runExport("excel", [row])}
-                            >
-                              Excel
-                            </button>
-                            <button
-                              type="button"
-                              className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-rose-50"
-                              onClick={() => void runExport("pdf", [row])}
-                            >
-                              PDF
-                            </button>
-                            <button
-                              type="button"
-                              className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-slate-50"
-                              onClick={() => void runExport("print", [row])}
-                            >
-                              Print
-                            </button>
-                          </div>
-                        ) : null}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={!row.fullName.trim() || Boolean(exportBusy)}
+                            onClick={() => setRowMenuKey((k) => (k === row.rowKey ? null : row.rowKey))}
+                            className="inline-flex text-emerald-700 hover:text-emerald-900 disabled:opacity-40"
+                            title="Download"
+                            aria-label="Download"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </button>
+                          {rowMenuKey === row.rowKey ? (
+                            <div className="absolute right-0 top-full mt-1 z-20 w-36 rounded-lg border border-slate-200 bg-white shadow-lg p-1 text-left">
+                              <button
+                                type="button"
+                                className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-emerald-50"
+                                onClick={() => void runExport("excel", [row])}
+                              >
+                                Excel
+                              </button>
+                              <button
+                                type="button"
+                                className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-rose-50"
+                                onClick={() => void runExport("pdf", [row])}
+                              >
+                                PDF
+                              </button>
+                              <button
+                                type="button"
+                                className="w-full text-left px-2 py-1.5 rounded text-[10px] font-semibold hover:bg-slate-50"
+                                onClick={() => void runExport("print", [row])}
+                              >
+                                Print
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void removeRow(row.rowKey)}
+                          className="inline-flex text-rose-600 hover:text-rose-800"
+                          aria-label="Remove row"
+                          title="Remove row"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void removeRow(row.rowKey)}
-                        className="inline-flex text-rose-600 hover:text-rose-800"
-                        aria-label="Remove row"
-                        title="Remove row"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                    </td>
+                  </tr>
+                  {/* Job Description row — day work under each date (client PDF) */}
+                  <tr className="hover:bg-emerald-50/20">
+                    <td className="border border-slate-400 p-1 text-center align-middle text-[9px] font-semibold text-slate-700 min-w-[100px]">
+                      Job Description
+                    </td>
+                    {days.map((day) => {
+                      const dayJob = row.dayJobs?.[String(day)] || "";
+                      return (
+                        <td key={`j-${day}`} className="border border-slate-400 p-0.5 align-bottom min-w-[48px] h-[100px]">
+                          <div
+                            className="h-[92px] flex items-end justify-center overflow-hidden"
+                            title={dayJob || "Set via day mark ▼ above"}
+                          >
+                            {dayJob ? (
+                              <span
+                                className="inline-block text-[7px] leading-none text-slate-700"
+                                style={{
+                                  writingMode: "vertical-rl",
+                                  transform: "rotate(180deg)",
+                                  maxHeight: "90px",
+                                }}
+                              >
+                                {dayJob}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                      );
+                    })}
+                    <td className="border border-slate-400 p-1 text-center text-slate-400">-</td>
+                    <td className="border border-slate-400 p-1 text-center text-slate-400">-</td>
+                    <td className="border border-slate-400 p-1 text-center text-slate-400">-</td>
+                    <td className="border border-slate-400 p-1 text-center text-slate-400">-</td>
+                  </tr>
+                </React.Fragment>
               ))}
               <tr className="bg-emerald-50 font-bold">
-                <td className="border border-slate-400 p-1.5 text-right" colSpan={6 + days.length}>
-                  Total=
-                </td>
+                <td className="border border-slate-400 p-1.5" colSpan={5} />
+                <td className="border border-slate-400 p-1.5 text-center">Total=</td>
+                {days.map((day) => (
+                  <td key={`ft-${day}`} className="border border-slate-400 p-1.5" />
+                ))}
                 <td className="border border-slate-400 p-1.5 text-center font-mono">{totals.days}</td>
                 <td className="border border-slate-400 p-1.5 text-center font-mono">{totals.present}</td>
                 <td className="border border-slate-400 p-1.5 text-center font-mono">{totals.absent}</td>

@@ -4,9 +4,9 @@ import React from "react";
 import type { LabourAttendanceExportRow } from "@/lib/downloadLabourAttendanceExcel";
 
 /**
- * On-screen replica of the client Labour Attendance PDF:
- * wages + Job Description before Date; job text vertical under each day mark;
- * totals = Total Days | Present | Absent | Total Working.
+ * Exact client PDF layout (UPDATE Labour Attendance):
+ * Sl | Name | Designation | wages | Job Description | Date 1..n | Total Days | Present | Absent | Total Working
+ * Each person = mark row + job row (vertical day jobs under dates; Job Description cell = "-" / month note).
  */
 export default function LabourAttendanceSheetPreview({
   companyName,
@@ -108,65 +108,91 @@ export default function LabourAttendanceSheetPreview({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={`${row.fullName}-${i}`}>
-              <td className="border border-black p-0.5 text-center align-top">{i + 1}</td>
-              <td className="border border-black p-0.5 align-top text-left">{row.fullName || ""}</td>
-              <td className="border border-black p-0.5 align-top text-left">{row.designation || ""}</td>
-              <td className="border border-black p-0.5 text-center align-top font-mono">
-                {row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay)}
-              </td>
-              <td className="border border-black p-0.5 text-center align-top">
-                {String(row.jobDescription || "").trim() || "-"}
-              </td>
-              {days.map((day) => {
-                const mark = row.markCodes?.[String(day)] || "";
-                const job = row.dayJobs?.[String(day)] || "";
-                return (
-                  <td key={day} className="border border-black p-0 align-top text-center h-[118px]">
-                    <div
-                      className={`h-4 leading-4 font-bold text-[9px] ${
-                        mark === "A" ? "text-red-600" : "text-black"
-                      }`}
-                    >
-                      {mark || ""}
-                    </div>
-                    <div className="h-[100px] flex items-end justify-center overflow-hidden px-px">
-                      {job ? (
-                        <span
-                          className="inline-block text-[7px] leading-none text-black origin-bottom"
-                          style={{
-                            writingMode: "vertical-rl",
-                            transform: "rotate(180deg)",
-                            maxHeight: "98px",
-                          }}
-                          title={job}
-                        >
-                          {job}
-                        </span>
-                      ) : null}
-                    </div>
+          {rows.map((row, i) => {
+            const monthJob = String(row.jobDescription || "").trim();
+            return (
+              <React.Fragment key={`${row.fullName}-${i}`}>
+                {/* Mark row — client PDF top line */}
+                <tr>
+                  <td rowSpan={2} className="border border-black p-0.5 text-center align-top">
+                    {i + 1}
                   </td>
-                );
-              })}
-              <td className="border border-black p-0.5 text-center align-top font-mono">
-                {row.totalDays || daysInMonth}
-              </td>
-              <td className="border border-black p-0.5 text-center align-top font-mono">
-                {row.totalPresent || 0}
-              </td>
-              <td className="border border-black p-0.5 text-center align-top font-mono">
-                {row.totalAbsent || 0}
-              </td>
-              <td className="border border-black p-0.5 text-center align-top font-mono">
-                {row.totalWorkingDay || 0}
-              </td>
-            </tr>
-          ))}
+                  <td rowSpan={2} className="border border-black p-0.5 align-top text-left">
+                    {row.fullName || ""}
+                  </td>
+                  <td rowSpan={2} className="border border-black p-0.5 align-top text-left">
+                    {row.designation || ""}
+                  </td>
+                  <td rowSpan={2} className="border border-black p-0.5 text-center align-top font-mono">
+                    {row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay)}
+                  </td>
+                  <td className="border border-black p-0.5 text-center align-middle h-5">
+                    {monthJob || "-"}
+                  </td>
+                  {days.map((day) => {
+                    const mark = row.markCodes?.[String(day)] || "";
+                    return (
+                      <td
+                        key={`m-${day}`}
+                        className={`border border-black p-0 text-center align-middle h-5 font-bold text-[9px] ${
+                          mark === "A" ? "text-red-600" : "text-black"
+                        }`}
+                      >
+                        {mark}
+                      </td>
+                    );
+                  })}
+                  <td className="border border-black p-0.5 text-center align-middle font-mono">
+                    {row.totalDays || daysInMonth}
+                  </td>
+                  <td className="border border-black p-0.5 text-center align-middle font-mono">
+                    {row.totalPresent || 0}
+                  </td>
+                  <td className="border border-black p-0.5 text-center align-middle font-mono">
+                    {row.totalAbsent || 0}
+                  </td>
+                  <td className="border border-black p-0.5 text-center align-middle font-mono">
+                    {row.totalWorkingDay || 0}
+                  </td>
+                </tr>
+                {/* Job Description row — vertical day jobs under dates (client PDF) */}
+                <tr>
+                  <td className="border border-black p-0.5 text-center align-middle text-[8px] font-semibold leading-tight">
+                    Job Description
+                  </td>
+                  {days.map((day) => {
+                    const job = row.dayJobs?.[String(day)] || "";
+                    return (
+                      <td key={`j-${day}`} className="border border-black p-0 align-bottom h-[108px]">
+                        <div className="h-full flex items-end justify-center overflow-hidden px-px">
+                          {job ? (
+                            <span
+                              className="inline-block text-[7px] leading-none text-black"
+                              style={{
+                                writingMode: "vertical-rl",
+                                transform: "rotate(180deg)",
+                                maxHeight: "104px",
+                              }}
+                              title={job}
+                            >
+                              {job}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                    );
+                  })}
+                  <td className="border border-black p-0.5 text-center align-middle">-</td>
+                  <td className="border border-black p-0.5 text-center align-middle">-</td>
+                  <td className="border border-black p-0.5 text-center align-middle">-</td>
+                  <td className="border border-black p-0.5 text-center align-middle">-</td>
+                </tr>
+              </React.Fragment>
+            );
+          })}
           <tr className="font-bold">
-            <td className="border border-black p-1 text-right" colSpan={5}>
-              Total=
-            </td>
+            <td className="border border-black p-1" colSpan={4} />
+            <td className="border border-black p-1 text-center">Total=</td>
             {days.map((day) => (
               <td key={`t-${day}`} className="border border-black p-0" />
             ))}

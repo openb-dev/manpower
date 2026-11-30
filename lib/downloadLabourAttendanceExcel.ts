@@ -31,18 +31,10 @@ export function labourAttendanceFileStem(monthLabel: string, rows: LabourAttenda
   return `Labour_Attendance_${month}`.slice(0, 80);
 }
 
-/** Job Description column — client uses "-" when detail lives under day columns. */
 function jobColumnText(row: LabourAttendanceExportRow) {
   const own = String(row.jobDescription || "").trim();
   if (own) return own;
   return "-";
-}
-
-function dayCellValue(row: LabourAttendanceExportRow, day: number) {
-  const mark = row.markCodes?.[String(day)] || "";
-  const job = row.dayJobs?.[String(day)] || "";
-  if (mark && job) return `${mark}\n${job}`;
-  return mark || job || "";
 }
 
 export async function downloadLabourAttendanceExcel({
@@ -95,7 +87,6 @@ export async function downloadLabourAttendanceExcel({
   const dayStartCol = 6;
   const dayEndCol = 5 + days.length;
 
-  // Row 7: group headers (Date spans day cols)
   const group = sheet.getRow(headerRowNum);
   const groupLabels: (string | null)[] = ["Sl No.", "Name", "Designation", "wages", "Job Description"];
   for (let i = 0; i < days.length; i++) groupLabels.push(i === 0 ? "Date" : null);
@@ -104,7 +95,6 @@ export async function downloadLabourAttendanceExcel({
   if (days.length > 1) {
     sheet.mergeCells(headerRowNum, dayStartCol, headerRowNum, dayEndCol);
   }
-  // Merge left + summary headers down into day-number row
   for (const col of [1, 2, 3, 4, 5, dayEndCol + 1, dayEndCol + 2, dayEndCol + 3, dayEndCol + 4]) {
     sheet.mergeCells(headerRowNum, col, headerRowNum + 1, col);
   }
@@ -129,75 +119,94 @@ export async function downloadLabourAttendanceExcel({
     row.height = 20;
   });
 
+  const thin = {
+    top: { style: "thin" as const },
+    left: { style: "thin" as const },
+    bottom: { style: "thin" as const },
+    right: { style: "thin" as const },
+  };
+
   let totalPresent = 0;
   let totalAbsent = 0;
   let totalWorking = 0;
   let totalDaysSum = 0;
+  let excelRowNum = headerRowNum + 2;
 
   rows.forEach((row, i) => {
-    const excelRow = sheet.addRow([
-      i + 1,
-      row.fullName || "",
-      row.designation || "",
-      row.wagePerDay == null || row.wagePerDay === "" ? "" : Number(row.wagePerDay),
-      jobColumnText(row),
-      ...days.map((d) => dayCellValue(row, d)),
-      row.totalDays || daysInMonth,
-      row.totalPresent || 0,
-      row.totalAbsent || 0,
-      row.totalWorkingDay || 0,
-    ]);
     totalPresent += Number(row.totalPresent || 0);
     totalAbsent += Number(row.totalAbsent || 0);
     totalWorking += Number(row.totalWorkingDay || 0);
     totalDaysSum += Number(row.totalDays || daysInMonth);
 
-    const hasJobs = days.some((d) => Boolean(row.dayJobs?.[String(d)]));
-    excelRow.height = hasJobs ? 60 : 18;
+    const markRow = sheet.getRow(excelRowNum);
+    const jobRow = sheet.getRow(excelRowNum + 1);
 
-    excelRow.eachCell((cell, col) => {
-      cell.font = { size: 8, name: "Calibri" };
-      cell.border = {
-        top: { style: "thin" },
-        left: { style: "thin" },
-        bottom: { style: "thin" },
-        right: { style: "thin" },
-      };
-      const isDay = col >= dayStartCol && col <= dayEndCol;
-      cell.alignment = {
-        horizontal: col === 2 || col === 3 || col === 5 ? "left" : "center",
-        vertical: isDay ? "top" : "middle",
-        wrapText: true,
-      };
-      if (isDay && String(cell.value || "").startsWith("A")) {
-        cell.font = { size: 8, name: "Calibri", color: { argb: "FFC81E1E" }, bold: true };
-      }
+    // Identity cols merge across mark + job rows
+    markRow.getCell(1).value = i + 1;
+    markRow.getCell(2).value = row.fullName || "";
+    markRow.getCell(3).value = row.designation || "";
+    markRow.getCell(4).value =
+      row.wagePerDay == null || row.wagePerDay === "" ? "" : Number(row.wagePerDay);
+    markRow.getCell(5).value = jobColumnText(row);
+    days.forEach((d, di) => {
+      markRow.getCell(dayStartCol + di).value = row.markCodes?.[String(d)] || "";
     });
+    markRow.getCell(dayEndCol + 1).value = row.totalDays || daysInMonth;
+    markRow.getCell(dayEndCol + 2).value = row.totalPresent || 0;
+    markRow.getCell(dayEndCol + 3).value = row.totalAbsent || 0;
+    markRow.getCell(dayEndCol + 4).value = row.totalWorkingDay || 0;
+
+    jobRow.getCell(5).value = "Job Description";
+    days.forEach((d, di) => {
+      jobRow.getCell(dayStartCol + di).value = row.dayJobs?.[String(d)] || "";
+    });
+    jobRow.getCell(dayEndCol + 1).value = "-";
+    jobRow.getCell(dayEndCol + 2).value = "-";
+    jobRow.getCell(dayEndCol + 3).value = "-";
+    jobRow.getCell(dayEndCol + 4).value = "-";
+
+    for (const col of [1, 2, 3, 4]) {
+      sheet.mergeCells(excelRowNum, col, excelRowNum + 1, col);
+    }
+
+    markRow.height = 18;
+    jobRow.height = 70;
+
+    for (let col = 1; col <= colCount; col++) {
+      for (const r of [markRow, jobRow]) {
+        const cell = r.getCell(col);
+        cell.border = thin;
+        cell.font = { size: 8, name: "Calibri" };
+        cell.alignment = {
+          horizontal: col === 2 || col === 3 ? "left" : "center",
+          vertical: "middle",
+          wrapText: true,
+          textRotation: r === jobRow && col >= dayStartCol && col <= dayEndCol ? 90 : 0,
+        };
+        if (r === markRow && col >= dayStartCol && col <= dayEndCol && String(cell.value) === "A") {
+          cell.font = { size: 8, name: "Calibri", color: { argb: "FFC81E1E" }, bold: true };
+        }
+      }
+    }
+
+    excelRowNum += 2;
   });
 
-  const footer = sheet.addRow([
-    "",
-    "",
-    "Total=",
-    "",
-    "",
-    ...days.map(() => ""),
-    totalDaysSum,
-    totalPresent,
-    totalAbsent,
-    totalWorking,
-  ]);
+  const footer = sheet.getRow(excelRowNum);
+  footer.getCell(5).value = "Total=";
+  footer.getCell(dayEndCol + 1).value = totalDaysSum;
+  footer.getCell(dayEndCol + 2).value = totalPresent;
+  footer.getCell(dayEndCol + 3).value = totalAbsent;
+  footer.getCell(dayEndCol + 4).value = totalWorking;
   footer.eachCell((cell) => {
     cell.font = { bold: true, size: 8, name: "Calibri" };
-    cell.border = {
-      top: { style: "thin" },
-      left: { style: "thin" },
-      bottom: { style: "thin" },
-      right: { style: "thin" },
-    };
+    cell.border = thin;
     cell.alignment = { horizontal: "center", vertical: "middle" };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
   });
+  for (let col = 1; col <= colCount; col++) {
+    footer.getCell(col).border = thin;
+  }
 
   sheet.getColumn(1).width = 6;
   sheet.getColumn(2).width = 14;

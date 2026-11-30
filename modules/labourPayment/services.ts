@@ -1,0 +1,257 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { withRunningTotals } from "@/lib/labourPaymentMath";
+import { listLabourAttendance } from "@/modules/labourAttendance/services";
+
+export { withRunningTotals } from "@/lib/labourPaymentMath";
+
+const DEFAULT_ADDRESS =
+  "F-3/2, 3RD FLOOR, NABANIR APARTMENT, MOHISHGOTE-DHALIPARA, KRISHNAPUR, NEW TOWN, NORTH TWENTY FOUR PARGANAS, WEST BENGAL 700102";
+
+function num(value: unknown) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function monthRange(monthKey: string) {
+  const [y, m] = monthKey.split("-").map(Number);
+  const last = new Date(y, m, 0).getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    from: `01/${pad(m)}/${y}`,
+    to: `${pad(last)}/${pad(m)}/${y}`,
+  };
+}
+
+function mapLine(row: any) {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    track: row.track,
+    monthKey: row.monthKey,
+    nameOfWork: row.nameOfWork || "",
+    departmentName: row.departmentName || "",
+    location: row.location || "",
+    remarks: row.remarks || "",
+    companyAddress: row.companyAddress || "",
+    personNo: Number(row.personNo || 1),
+    fullName: row.fullName || "",
+    designation: row.designation || "",
+    fromDate: row.fromDate || "",
+    toDate: row.toDate || "",
+    workingDays: num(row.workingDays),
+    ratePerDay: num(row.ratePerDay),
+    paymentDate: row.paymentDate || "",
+    actualPayment: num(row.actualPayment),
+    sortOrder: Number(row.sortOrder || 0),
+    amount: Math.round(num(row.workingDays) * num(row.ratePerDay) * 100) / 100,
+  };
+}
+
+export async function listLabourPayments({
+  companyId,
+  track,
+  monthKey,
+  nameOfWork,
+}: {
+  companyId: string;
+  track: string;
+  monthKey: string;
+  nameOfWork?: string;
+}) {
+  const where: {
+    companyId: string;
+    track: string;
+    monthKey: string;
+    deletedAt: null;
+    nameOfWork?: string;
+  } = { companyId, track, monthKey, deletedAt: null };
+  const work = String(nameOfWork || "").trim();
+  if (work) where.nameOfWork = work;
+
+  const rows = await prisma.labourPaymentLine.findMany({
+    where,
+    orderBy: [{ personNo: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+
+  return {
+    monthKey,
+    ...monthRange(monthKey),
+    lines: withRunningTotals(rows.map(mapLine)),
+  };
+}
+
+export async function syncLabourPaymentsFromAttendance({
+  companyId,
+  track,
+  monthKey,
+  nameOfWork,
+  departmentName,
+  location,
+  companyAddress,
+  remarks,
+}: {
+  companyId: string;
+  track: string;
+  monthKey: string;
+  nameOfWork?: string;
+  departmentName?: string;
+  location?: string;
+  companyAddress?: string;
+  remarks?: string;
+}) {
+  const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork });
+  if (existing.lines.length > 0) return existing;
+
+  const attendance = await listLabourAttendance({ companyId, track, monthKey, nameOfWork });
+  const range = monthRange(monthKey);
+  const people = (attendance.rows || []).filter((r) => String(r.fullName || "").trim());
+  if (!people.length) {
+    return {
+      monthKey,
+      ...range,
+      lines: [] as ReturnType<typeof withRunningTotals>,
+    };
+  }
+
+  const address = String(companyAddress || DEFAULT_ADDRESS).trim() || DEFAULT_ADDRESS;
+  const created = await prisma.$transaction(
+    people.map((person, index) =>
+      prisma.labourPaymentLine.create({
+        data: {
+          companyId,
+          track,
+          monthKey,
+          nameOfWork: String(nameOfWork || person.nameOfWork || "").trim(),
+          departmentName: String(departmentName || person.departmentName || "").trim(),
+          location: String(location || person.location || "").trim(),
+          remarks: String(remarks || "").trim(),
+          companyAddress: address,
+          personNo: index + 1,
+          fullName: person.fullName,
+          designation: person.designation || "",
+          fromDate: range.from,
+          toDate: range.to,
+          workingDays: new Prisma.Decimal(num(person.totalWorkingDay || person.presentDays)),
+          ratePerDay: new Prisma.Decimal(num(person.wagePerDay)),
+          paymentDate: "",
+          actualPayment: new Prisma.Decimal(0),
+          sortOrder: index,
+        },
+      }),
+    ),
+  );
+
+  return {
+    monthKey,
+    ...range,
+    lines: withRunningTotals(created.map(mapLine)),
+  };
+}
+
+export async function saveLabourPaymentLine({
+  companyId,
+  id,
+  track,
+  monthKey,
+  nameOfWork,
+  departmentName,
+  location,
+  remarks,
+  companyAddress,
+  personNo,
+  fullName,
+  designation,
+  fromDate,
+  toDate,
+  workingDays,
+  ratePerDay,
+  paymentDate,
+  actualPayment,
+  sortOrder,
+}: {
+  companyId: string;
+  id?: string | null;
+  track: string;
+  monthKey: string;
+  nameOfWork?: string;
+  departmentName?: string;
+  location?: string;
+  remarks?: string;
+  companyAddress?: string;
+  personNo?: number;
+  fullName: string;
+  designation?: string;
+  fromDate?: string;
+  toDate?: string;
+  workingDays?: number | string;
+  ratePerDay?: number | string;
+  paymentDate?: string;
+  actualPayment?: number | string;
+  sortOrder?: number;
+}) {
+  const name = String(fullName || "").trim();
+  if (!name) throw new Error("Enter the person name first.");
+
+  const data = {
+    track,
+    monthKey,
+    nameOfWork: String(nameOfWork || "").trim(),
+    departmentName: String(departmentName || "").trim(),
+    location: String(location || "").trim(),
+    remarks: String(remarks || "").trim(),
+    companyAddress: String(companyAddress || DEFAULT_ADDRESS).trim() || DEFAULT_ADDRESS,
+    personNo: Number(personNo || 1),
+    fullName: name,
+    designation: String(designation || "").trim(),
+    fromDate: String(fromDate || "").trim(),
+    toDate: String(toDate || "").trim(),
+    workingDays: new Prisma.Decimal(num(workingDays)),
+    ratePerDay: new Prisma.Decimal(num(ratePerDay)),
+    paymentDate: String(paymentDate || "").trim(),
+    actualPayment: new Prisma.Decimal(num(actualPayment)),
+    sortOrder: Number(sortOrder || 0),
+  };
+
+  if (id) {
+    const existing = await prisma.labourPaymentLine.findFirst({
+      where: { id, companyId, deletedAt: null },
+    });
+    if (!existing) throw new Error("Payment line not found.");
+    const row = await prisma.labourPaymentLine.update({ where: { id }, data });
+    return mapLine(row);
+  }
+
+  const count = await prisma.labourPaymentLine.count({
+    where: { companyId, track, monthKey, deletedAt: null },
+  });
+  const row = await prisma.labourPaymentLine.create({
+    data: {
+      companyId,
+      ...data,
+      personNo: data.personNo || count + 1,
+      sortOrder: sortOrder ?? count,
+    },
+  });
+  return mapLine(row);
+}
+
+export async function deleteLabourPaymentLine({
+  companyId,
+  id,
+}: {
+  companyId: string;
+  id: string;
+}) {
+  const existing = await prisma.labourPaymentLine.findFirst({
+    where: { id, companyId, deletedAt: null },
+  });
+  if (!existing) return { success: true };
+  await prisma.labourPaymentLine.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
+  return { success: true };
+}
+
+export { DEFAULT_ADDRESS };

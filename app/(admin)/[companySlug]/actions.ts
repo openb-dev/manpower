@@ -390,6 +390,87 @@ export async function removeLabourAttendanceRow(companySlug: string, rowId: stri
   return deleteLabourAttendanceRow({ companyId: company.id, rowId });
 }
 
+/** Work Expenditure labour payment sheet (client Labour Payment format) */
+export async function loadLabourPaymentBook(
+  companySlug: string,
+  monthKey: string,
+  track: string,
+  nameOfWork?: string,
+  opts?: {
+    syncFromAttendance?: boolean;
+    departmentName?: string;
+    location?: string;
+    companyAddress?: string;
+    remarks?: string;
+  },
+) {
+  const { company } = await requireCompany(companySlug);
+  const { listLabourPayments, syncLabourPaymentsFromAttendance, DEFAULT_ADDRESS } = await import(
+    "@/modules/labourPayment/services"
+  );
+  const data = opts?.syncFromAttendance
+    ? await syncLabourPaymentsFromAttendance({
+        companyId: company.id,
+        track,
+        monthKey,
+        nameOfWork,
+        departmentName: opts.departmentName,
+        location: opts.location,
+        companyAddress: opts.companyAddress,
+        remarks: opts.remarks,
+      })
+    : await listLabourPayments({
+        companyId: company.id,
+        track,
+        monthKey,
+        nameOfWork,
+      });
+  return toClientJson({
+    ...data,
+    companyName: company.legalName || company.shortName,
+    defaultAddress: DEFAULT_ADDRESS,
+  });
+}
+
+export async function saveLabourPaymentLineAction(
+  companySlug: string,
+  input: {
+    id?: string | null;
+    track: string;
+    monthKey: string;
+    nameOfWork?: string;
+    departmentName?: string;
+    location?: string;
+    remarks?: string;
+    companyAddress?: string;
+    personNo?: number;
+    fullName: string;
+    designation?: string;
+    fromDate?: string;
+    toDate?: string;
+    workingDays?: number | string;
+    ratePerDay?: number | string;
+    paymentDate?: string;
+    actualPayment?: number | string;
+    sortOrder?: number;
+  },
+) {
+  const { company } = await requireCompany(companySlug);
+  const { saveLabourPaymentLine } = await import("@/modules/labourPayment/services");
+  return toClientJson(
+    await saveLabourPaymentLine({
+      companyId: company.id,
+      ...input,
+    }),
+  );
+}
+
+export async function removeLabourPaymentLine(companySlug: string, id: string) {
+  const { company } = await requireCompany(companySlug);
+  const { deleteLabourPaymentLine } = await import("@/modules/labourPayment/services");
+  return deleteLabourPaymentLine({ companyId: company.id, id });
+}
+
 export async function loadProgressBook(companySlug: string) {
   const { company } = await requireCompany(companySlug);
   const { listWorkProgressReports } = await import("@/modules/workProgress/services");

@@ -82,14 +82,14 @@ export default function DayMarkPicker({
 
               <label className="block mb-2">
                 <span className="text-[10px] font-bold text-slate-600 px-0.5">
-                  Job Description <span className="font-normal text-slate-400">(optional)</span>
+                  Job Description <span className="font-normal text-slate-400">(this day · optional)</span>
                 </span>
                 <textarea
                   value={jobDraft}
                   disabled={cannotSave}
                   onChange={(e) => setJobDraft(e.target.value)}
                   rows={2}
-                  placeholder="Job description"
+                  placeholder="e.g. Painting Work Room No-1"
                   className="mt-1 w-full px-2 py-1.5 border border-slate-300 rounded-md text-[11px] resize-y min-h-[52px] disabled:opacity-60"
                 />
               </label>

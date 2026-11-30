@@ -17,17 +17,16 @@ async function loadJsPdf() {
   return jsPDF;
 }
 
-function buildPdf({
-  companyName,
-  monthLabel,
-  fromTo,
-  nameOfWork,
-  department,
-  location,
-  daysInMonth,
-  rows,
-}: {
+/** Job Description column value (client sample uses "-" when day jobs sit under dates). */
+function jobColumnText(row: LabourAttendanceExportRow) {
+  const own = String(row.jobDescription || "").trim();
+  if (own) return own;
+  return "-";
+}
+
+type PdfOpts = {
   companyName: string;
+  companyAddress?: string;
   monthLabel: string;
   fromTo: { from: string; to: string };
   nameOfWork?: string;
@@ -35,8 +34,21 @@ function buildPdf({
   location?: string;
   daysInMonth: number;
   rows: LabourAttendanceExportRow[];
-}) {
+};
+
+function buildPdf(opts: PdfOpts) {
   return loadJsPdf().then((jsPDF) => {
+    const {
+      companyName,
+      companyAddress,
+      monthLabel,
+      fromTo,
+      nameOfWork,
+      department,
+      location,
+      daysInMonth,
+      rows,
+    } = opts;
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
     const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const pageW = pdf.internal.pageSize.getWidth();
@@ -44,68 +56,104 @@ function buildPdf({
     const margin = 6;
     let y = 8;
 
-    const meta = [
-      nameOfWork ? `Name of Work: ${nameOfWork}` : "",
-      department ? `Department: ${department}` : "",
-      location ? `Location: ${location}` : "",
-    ]
-      .filter(Boolean)
-      .join("   |   ");
-
+    // Client header: company + address centered
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(12);
+    pdf.setFontSize(14);
     pdf.text(companyName, pageW / 2, y, { align: "center" });
     y += 5;
-    pdf.setFontSize(10);
-    pdf.text(`Attendance sheet for the month of ${monthLabel} (From ${fromTo.from} To ${fromTo.to})`, pageW / 2, y, {
-      align: "center",
-    });
-    y += 4;
-    if (meta) {
+    if (companyAddress) {
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      pdf.text(meta, pageW / 2, y, { align: "center" });
-      y += 4;
+      pdf.setFontSize(6.5);
+      const addr = pdf.splitTextToSize(companyAddress, pageW - margin * 2);
+      pdf.text(addr, pageW / 2, y, { align: "center" });
+      y += addr.length * 2.5 + 2;
     }
 
-    const fixed = [8, 28, 22, 14, 24];
+    // Meta left (client format)
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    pdf.text(`Name Of Work: ${nameOfWork || ""}`, margin, y);
+    y += 3.5;
+    pdf.text(`Department Name : ${department || ""}`, margin, y);
+    y += 3.5;
+    pdf.text(`Location: ${location || ""}`, margin, y);
+    y += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(9);
+    pdf.text(
+      `Attendance sheet for the month of ${monthLabel} (From ${fromTo.from} To ${fromTo.to})`,
+      pageW / 2,
+      y,
+      { align: "center" },
+    );
+    y += 5;
+
+    // Client column order:
+    // Sl No. | Name | Designation | wages | Job Description | Date 1..n | Total Days | Present | Absent | Total Working
+    const left = [8, 22, 18, 12, 22];
     const summary = [12, 12, 12, 14];
-    const fixedW = fixed.reduce((a, b) => a + b, 0) + summary.reduce((a, b) => a + b, 0);
-    const dayW = Math.max(4.2, (pageW - margin * 2 - fixedW) / days.length);
-    const widths = [...fixed, ...days.map(() => dayW), ...summary];
+    const leftW = left.reduce((a, b) => a + b, 0) + summary.reduce((a, b) => a + b, 0);
+    const dayW = Math.max(4.2, (pageW - margin * 2 - leftW) / days.length);
+    const widths = [...left, ...days.map(() => dayW), ...summary];
 
-    const headers = [
-      "Sl",
-      "Name",
-      "Designation",
-      "Wage",
-      "Job Desc.",
-      ...days.map(String),
-      "Days",
-      "Present",
-      "Absent",
-      "Working",
-    ];
+    const headerH = 9;
+    const hasDayJobs = rows.some((r) => r.dayJobs && Object.values(r.dayJobs).some(Boolean));
+    const rowH = hasDayJobs ? 28 : 8;
 
-    const drawRow = (cells: string[], height: number, bold: boolean) => {
-      if (y + height > pageH - margin) {
+    const drawHeader = () => {
+      if (y + headerH > pageH - margin) {
         pdf.addPage();
         y = margin;
       }
       let x = margin;
-      pdf.setFont("helvetica", bold ? "bold" : "normal");
-      pdf.setFontSize(5.5);
-      cells.forEach((cell, i) => {
-        const w = widths[i] || 8;
-        pdf.rect(x, y, w, height);
-        const lines = pdf.splitTextToSize(String(cell || ""), Math.max(w - 1, 2));
-        pdf.text(lines.slice(0, 2), x + 0.4, y + 2);
-        x += w;
+      const labels = [
+        "Sl No.",
+        "Name",
+        "Designation",
+        "wages",
+        "Job Description",
+        ...days.map(String),
+        "Total\nDays",
+        "Present",
+        "Absent",
+        "Total\nWorking",
+      ];
+      // "Date" span label above day numbers
+      const dateStart = margin + left.reduce((a, b) => a + b, 0);
+      const dateW = dayW * days.length;
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(6);
+      pdf.rect(dateStart, y, dateW, 4);
+      pdf.text("Date", dateStart + dateW / 2, y + 2.8, { align: "center" });
+
+      // Top partial for left + summary (rowspan visual)
+      let hx = margin;
+      left.forEach((w, i) => {
+        pdf.rect(hx, y, w, headerH);
+        const lines = pdf.splitTextToSize(labels[i], w - 1);
+        pdf.text(lines, hx + w / 2, y + 3.2, { align: "center" });
+        hx += w;
       });
-      y += height;
+      // Day number row under Date
+      days.forEach((d, i) => {
+        const dx = dateStart + i * dayW;
+        pdf.rect(dx, y + 4, dayW, headerH - 4);
+        pdf.setFontSize(5.5);
+        pdf.text(String(d), dx + dayW / 2, y + 7.2, { align: "center" });
+      });
+      hx = dateStart + dateW;
+      summary.forEach((w, i) => {
+        pdf.rect(hx, y, w, headerH);
+        pdf.setFontSize(5.5);
+        const lines = pdf.splitTextToSize(labels[left.length + days.length + i], w - 1);
+        pdf.text(lines, hx + w / 2, y + 3.2, { align: "center" });
+        hx += w;
+      });
+      y += headerH;
     };
 
-    drawRow(headers, 7, true);
+    drawHeader();
 
     let totalPresent = 0;
     let totalAbsent = 0;
@@ -117,71 +165,106 @@ function buildPdf({
       totalAbsent += Number(row.totalAbsent || 0);
       totalWorking += Number(row.totalWorkingDay || 0);
       totalDaysSum += Number(row.totalDays || daysInMonth);
-      drawRow(
-        [
-          String(i + 1),
-          row.fullName || "",
-          row.designation || "",
-          row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay),
-          row.jobDescription || "",
-          ...days.map((d) => row.markCodes?.[String(d)] || ""),
-          String(row.totalDays || daysInMonth),
-          String(row.totalPresent || 0),
-          String(row.totalAbsent || 0),
-          String(row.totalWorkingDay || 0),
-        ],
-        6.2,
-        false,
-      );
+
+      if (y + rowH > pageH - margin) {
+        pdf.addPage();
+        y = margin;
+        drawHeader();
+      }
+
+      const cells: string[] = [
+        String(i + 1),
+        row.fullName || "",
+        row.designation || "",
+        row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay),
+        jobColumnText(row),
+        ...days.map((d) => row.markCodes?.[String(d)] || ""),
+        String(row.totalDays || daysInMonth),
+        String(row.totalPresent || 0),
+        String(row.totalAbsent || 0),
+        String(row.totalWorkingDay || 0),
+      ];
+
+      let x = margin;
+      cells.forEach((cell, ci) => {
+        const w = widths[ci] || 8;
+        pdf.rect(x, y, w, rowH);
+        const isDayCol = ci >= left.length && ci < left.length + days.length;
+        if (isDayCol) {
+          const day = days[ci - left.length];
+          const mark = String(cell || "");
+          const job = row.dayJobs?.[String(day)] || "";
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(6);
+          if (mark === "A") pdf.setTextColor(200, 30, 30);
+          else pdf.setTextColor(0, 0, 0);
+          pdf.text(mark, x + w / 2, y + 3.2, { align: "center" });
+          pdf.setTextColor(0, 0, 0);
+          if (job) {
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(4.2);
+            // Vertical text reading upward (client sample)
+            const tx = x + w / 2 + 0.6;
+            const ty = y + rowH - 1.5;
+            pdf.text(job, tx, ty, { angle: 90, maxWidth: rowH - 5 });
+          }
+        } else {
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(5.5);
+          pdf.setTextColor(0, 0, 0);
+          const lines = pdf.splitTextToSize(String(cell || ""), Math.max(w - 1.2, 2));
+          const alignCenter = ci === 0 || ci >= left.length + days.length || ci === 3;
+          if (alignCenter) {
+            pdf.text(lines.slice(0, 4), x + w / 2, y + 3.5, { align: "center" });
+          } else {
+            pdf.text(lines.slice(0, 4), x + 0.5, y + 3.5);
+          }
+        }
+        x += w;
+      });
+      y += rowH;
     });
 
-    drawRow(
-      [
-        "",
-        "",
-        "",
-        "",
-        "Total =",
-        ...days.map(() => ""),
-        String(totalDaysSum),
-        String(totalPresent),
-        String(totalAbsent),
-        String(totalWorking),
-      ],
-      6.5,
-      true,
-    );
+    // Total = row
+    const footH = 6.5;
+    if (y + footH > pageH - margin) {
+      pdf.addPage();
+      y = margin;
+    }
+    const footCells = [
+      "",
+      "",
+      "Total=",
+      "",
+      "",
+      ...days.map(() => ""),
+      String(totalDaysSum),
+      String(totalPresent),
+      String(totalAbsent),
+      String(totalWorking),
+    ];
+    let fx = margin;
+    footCells.forEach((cell, ci) => {
+      const w = widths[ci] || 8;
+      pdf.rect(fx, y, w, footH);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(6);
+      if (cell) pdf.text(String(cell), fx + w / 2, y + 4.2, { align: "center" });
+      fx += w;
+    });
+    y += footH;
 
     return pdf;
   });
 }
 
-export async function downloadLabourAttendancePdf(opts: {
-  companyName: string;
-  monthLabel: string;
-  fromTo: { from: string; to: string };
-  nameOfWork?: string;
-  department?: string;
-  location?: string;
-  daysInMonth: number;
-  rows: LabourAttendanceExportRow[];
-  filename?: string;
-}) {
+export async function downloadLabourAttendancePdf(opts: PdfOpts & { filename?: string }) {
   const pdf = await buildPdf(opts);
   const blob = pdf.output("blob");
   saveBlob(blob, opts.filename || `${labourAttendanceFileStem(opts.monthLabel, opts.rows)}.pdf`);
 }
 
-export async function printLabourAttendancePdf(opts: {
-  companyName: string;
-  monthLabel: string;
-  fromTo: { from: string; to: string };
-  nameOfWork?: string;
-  department?: string;
-  location?: string;
-  daysInMonth: number;
-  rows: LabourAttendanceExportRow[];
-}) {
+export async function printLabourAttendancePdf(opts: PdfOpts) {
   const pdf = await buildPdf(opts);
   const blob = pdf.output("blob");
   const url = URL.createObjectURL(blob);

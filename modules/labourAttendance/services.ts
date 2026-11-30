@@ -6,12 +6,13 @@ import {
 } from "@/lib/attendanceMarks";
 
 export type LabourMarks = Record<string, string>;
+export type LabourDayJobs = Record<string, string>;
 
-function asMarks(value: unknown): LabourMarks {
+function asStringMap(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const out: LabourMarks = {};
-  for (const [day, mark] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof mark === "string" && mark) out[day] = mark;
+  const out: Record<string, string> = {};
+  for (const [day, text] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof text === "string" && text.trim()) out[day] = text.trim();
   }
   return out;
 }
@@ -57,10 +58,12 @@ function mapRow(row: {
   designation: string;
   wagePerDay?: unknown;
   jobDescription?: string | null;
+  dayJobs?: unknown;
   marks: unknown;
   sortOrder: number;
 }) {
-  const markCodes = asMarks(row.marks);
+  const markCodes = asStringMap(row.marks);
+  const dayJobs = asStringMap(row.dayJobs);
   const wage = parseWage(row.wagePerDay);
   return {
     id: row.id,
@@ -74,6 +77,7 @@ function mapRow(row: {
     designation: row.designation || "",
     wagePerDay: wage,
     jobDescription: row.jobDescription || "",
+    dayJobs,
     markCodes,
     sortOrder: row.sortOrder || 0,
     ...totalsFromMarks(markCodes),
@@ -172,6 +176,7 @@ export async function saveLabourAttendanceMark({
   nameOfWork?: string;
   departmentName?: string;
   location?: string;
+  /** Job description for this day (UPDATE format). */
   jobDescription?: string;
   fullName: string;
   designation?: string;
@@ -193,6 +198,7 @@ export async function saveLabourAttendanceMark({
 
   const dayKey = String(dayNum);
   const nextMark = String(mark || "").trim();
+  const dayJob = String(jobDescription || "").trim();
   const fields = rowFields({
     track,
     monthKey,
@@ -202,7 +208,7 @@ export async function saveLabourAttendanceMark({
     fullName: name,
     designation,
     wagePerDay,
-    jobDescription,
+    jobDescription: "",
   });
 
   if (rowId) {
@@ -211,15 +217,19 @@ export async function saveLabourAttendanceMark({
     });
     if (!existing) throw new Error("Attendance row not found.");
 
-    const markCodes = asMarks(existing.marks);
+    const markCodes = asStringMap(existing.marks);
+    const dayJobs = asStringMap(existing.dayJobs);
     if (nextMark) markCodes[dayKey] = nextMark;
     else delete markCodes[dayKey];
+    if (dayJob) dayJobs[dayKey] = dayJob;
+    else delete dayJobs[dayKey];
 
     const row = await prisma.labourAttendanceRow.update({
       where: { id: rowId },
       data: {
         ...fields,
         marks: markCodes,
+        dayJobs,
         sortOrder: sortOrder ?? existing.sortOrder,
       },
     });
@@ -227,7 +237,9 @@ export async function saveLabourAttendanceMark({
   }
 
   const markCodes: LabourMarks = {};
+  const dayJobs: LabourDayJobs = {};
   if (nextMark) markCodes[dayKey] = nextMark;
+  if (dayJob) dayJobs[dayKey] = dayJob;
 
   const count = await prisma.labourAttendanceRow.count({
     where: { companyId, track, monthKey, deletedAt: null },
@@ -238,6 +250,7 @@ export async function saveLabourAttendanceMark({
       companyId,
       ...fields,
       marks: markCodes,
+      dayJobs,
       sortOrder: sortOrder ?? count,
     },
   });
@@ -309,6 +322,7 @@ export async function saveLabourAttendanceRowMeta({
       companyId,
       ...fields,
       marks: {},
+      dayJobs: {},
       sortOrder: sortOrder ?? count,
     },
   });

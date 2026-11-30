@@ -3,12 +3,94 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
-import { Banknote, Download } from "lucide-react";
-import { loadAttendanceBook } from "../../../../actions";
+import { Banknote, Download, Plus, Trash2 } from "lucide-react";
+import {
+  loadCrmBook,
+  loadLabourPaymentBook,
+  removeLabourPaymentLine,
+  saveLabourPaymentLineAction,
+} from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
-import { downloadSalarySummaryExcel } from "@/lib/downloadSalarySummaryExcel";
-import { buildSalarySummary, moneyText } from "@/lib/salarySummary";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
+import { downloadLabourPaymentExcel } from "@/lib/downloadLabourPaymentExcel";
+import { withRunningTotals } from "@/lib/labourPaymentMath";
+import ListPicker from "@/components/admin/ListPicker";
+
+type PaymentLine = {
+  rowKey: string;
+  id: string;
+  personNo: number;
+  fullName: string;
+  designation: string;
+  fromDate: string;
+  toDate: string;
+  workingDays: string;
+  ratePerDay: string;
+  paymentDate: string;
+  actualPayment: string;
+  amount: number;
+  totalPaymentAmount: number;
+  totalPaymentDone: number;
+  balance: number;
+};
+
+const DEFAULT_ADDRESS =
+  "F-3/2, 3RD FLOOR, NABANIR APARTMENT, MOHISHGOTE-DHALIPARA, KRISHNAPUR, NEW TOWN, NORTH TWENTY FOUR PARGANAS, WEST BENGAL 700102";
+
+function currentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function moneyText(value: number) {
+  return Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function newEmptyLine(personNo: number, fromDate: string, toDate: string): PaymentLine {
+  return {
+    rowKey: `pay-${crypto.randomUUID()}`,
+    id: "",
+    personNo,
+    fullName: "",
+    designation: "",
+    fromDate,
+    toDate,
+    workingDays: "",
+    ratePerDay: "",
+    paymentDate: "",
+    actualPayment: "",
+    amount: 0,
+    totalPaymentAmount: 0,
+    totalPaymentDone: 0,
+    balance: 0,
+  };
+}
+
+function recompute(lines: PaymentLine[]): PaymentLine[] {
+  const base = lines.map((line) => ({
+    ...line,
+    personNo: Number(line.personNo) || 1,
+    amount: Math.round((Number(line.workingDays) || 0) * (Number(line.ratePerDay) || 0) * 100) / 100,
+    actualPaymentNum: Number(line.actualPayment) || 0,
+  }));
+  const withTotals = withRunningTotals(
+    base.map((l) => ({
+      personNo: l.personNo,
+      amount: l.amount,
+      actualPayment: l.actualPaymentNum,
+    })),
+  );
+  return lines.map((line, i) => ({
+    ...line,
+    amount: base[i].amount,
+    totalPaymentAmount: withTotals[i].totalPaymentAmount,
+    totalPaymentDone: withTotals[i].totalPaymentDone,
+    balance: withTotals[i].balance,
+  }));
+}
 
 export default function LabourPaymentPage() {
   const params = useParams();
@@ -17,272 +99,540 @@ export default function LabourPaymentPage() {
   if (!isWorkListTrack(trackParam)) notFound();
   const track = trackParam as WorkListTrack;
 
-  const [monthKey, setMonthKey] = useState(() => new Date().toISOString().slice(0, 7));
+  const [monthKey, setMonthKey] = useState(currentMonthKey);
+  const [nameOfWork, setNameOfWork] = useState("");
   const [department, setDepartment] = useState("");
-  const [rows, setRows] = useState<any[]>([]);
+  const [location, setLocation] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [companyAddress, setCompanyAddress] = useState(DEFAULT_ADDRESS);
+  const [contracts, setContracts] = useState<any[]>([]);
+  const [lines, setLines] = useState<PaymentLine[]>([]);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [companyName, setCompanyName] = useState("M/s. N.K. Enterprise");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [ptaxDefault, setPtaxDefault] = useState("150");
+  const [busy, setBusy] = useState("");
 
-  function loadData() {
+  const workOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const opts: { value: string; label: string; department?: string; location?: string }[] = [];
+    for (const c of contracts) {
+      const label = String(c.workName || c.clientName || "").trim();
+      if (!label || seen.has(label.toLowerCase())) continue;
+      seen.add(label.toLowerCase());
+      opts.push({
+        value: label,
+        label,
+        department: c.departmentName || "",
+        location: c.workLocation || c.location || "",
+      });
+    }
+    return opts;
+  }, [contracts]);
+
+  function mapServerLines(serverLines: any[], fallbackFrom: string, fallbackTo: string): PaymentLine[] {
+    return recompute(
+      (serverLines || []).map((line: any) => ({
+        rowKey: `pay-${line.id}`,
+        id: line.id,
+        personNo: Number(line.personNo || 1),
+        fullName: line.fullName || "",
+        designation: line.designation || "",
+        fromDate: line.fromDate || fallbackFrom,
+        toDate: line.toDate || fallbackTo,
+        workingDays: line.workingDays == null ? "" : String(line.workingDays),
+        ratePerDay: line.ratePerDay == null ? "" : String(line.ratePerDay),
+        paymentDate: line.paymentDate || "",
+        actualPayment: line.actualPayment == null ? "" : String(line.actualPayment),
+        amount: Number(line.amount || 0),
+        totalPaymentAmount: Number(line.totalPaymentAmount || 0),
+        totalPaymentDone: Number(line.totalPaymentDone || 0),
+        balance: Number(line.balance || 0),
+      })),
+    );
+  }
+
+  function loadBook(syncFromAttendance = false) {
     setLoading(true);
-    loadAttendanceBook(companySlug, monthKey)
-      .then((data) => {
-        setRows(data.rows || []);
-        if (data.companyName) setCompanyName(data.companyName);
+    Promise.all([
+      loadLabourPaymentBook(companySlug, monthKey, track, nameOfWork || undefined, {
+        syncFromAttendance,
+        departmentName: department,
+        location,
+        companyAddress,
+        remarks,
+      }),
+      loadCrmBook(companySlug).catch(() => null),
+    ])
+      .then(([book, crm]) => {
+        if (book.companyName) setCompanyName(book.companyName);
+        if (book.defaultAddress && !companyAddress) setCompanyAddress(book.defaultAddress);
+        setFromDate(book.from || "");
+        setToDate(book.to || "");
+        setContracts(crm?.contracts || []);
+        const mapped = mapServerLines(book.lines || [], book.from || "", book.to || "");
+        if (!mapped.length && !syncFromAttendance) {
+          // First open with no saved payment rows — pull from Labour Attendance once
+          return loadLabourPaymentBook(companySlug, monthKey, track, nameOfWork || undefined, {
+            syncFromAttendance: true,
+            departmentName: department,
+            location,
+            companyAddress,
+            remarks,
+          }).then((synced) => {
+            setFromDate(synced.from || book.from || "");
+            setToDate(synced.to || book.to || "");
+            setLines(mapServerLines(synced.lines || [], synced.from || "", synced.to || ""));
+            setError("");
+          });
+        }
+        setLines(mapped.length ? mapped : [newEmptyLine(1, book.from || "", book.to || "")]);
         setError("");
       })
-      .catch((err) => {
-        setRows([]);
-        setError(friendlyPublicError(err.message || "Salary summary could not be loaded."));
+      .catch((err: any) => {
+        setLines([newEmptyLine(1, "", "")]);
+        setError(friendlyPublicError(err.message || "Labour payment could not be loaded."));
       })
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    loadData();
-  }, [companySlug, monthKey]);
+    loadBook(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companySlug, monthKey, track, nameOfWork]);
 
-  const monthLabel = useMemo(() => {
-    const [y, m] = monthKey.split("-").map(Number);
-    return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
-  }, [monthKey]);
+  function patchLine(rowKey: string, patch: Partial<PaymentLine>) {
+    setLines((prev) => recompute(prev.map((l) => (l.rowKey === rowKey ? { ...l, ...patch } : l))));
+  }
 
-  const summary = useMemo(() => {
-    const pt = Number(ptaxDefault) || 0;
-    return buildSalarySummary(
-      (rows || [])
-        .filter((row) => Number(row.payableDays || 0) > 0)
-        .map((row) => ({
-          employeeId: row.employeeId,
-          fullName: row.fullName,
-          designation: row.designation || row.jobRole || "",
-          uan: row.uan,
-          esicNo: row.esicNo,
-          workingDays: Number(row.payableDays || 0),
-          dailyWage: Number(row.ratePerDay || 0),
-          professionalTax: pt,
-        })),
+  function onWorkPick(value: string) {
+    setNameOfWork(value);
+    const match = workOptions.find((o) => o.value === value);
+    if (match?.department) setDepartment(match.department);
+    if (match?.location) setLocation(match.location);
+  }
+
+  function addPerson() {
+    const maxNo = lines.reduce((m, l) => Math.max(m, Number(l.personNo) || 0), 0);
+    setLines((prev) => recompute([...prev, newEmptyLine(maxNo + 1, fromDate, toDate)]));
+  }
+
+  function addInstallment(personNo: number) {
+    const template = lines.find((l) => l.personNo === personNo);
+    setLines((prev) =>
+      recompute([
+        ...prev,
+        {
+          ...newEmptyLine(personNo, template?.fromDate || fromDate, template?.toDate || toDate),
+          fullName: template?.fullName || "",
+          designation: template?.designation || "",
+          ratePerDay: template?.ratePerDay || "",
+        },
+      ]),
     );
-  }, [rows, ptaxDefault]);
+  }
+
+  async function persistLine(rowKey: string) {
+    const line = lines.find((l) => l.rowKey === rowKey);
+    if (!line?.fullName.trim()) return;
+    setBusy(rowKey);
+    try {
+      const saved = await saveLabourPaymentLineAction(companySlug, {
+        id: line.id || null,
+        track,
+        monthKey,
+        nameOfWork,
+        departmentName: department,
+        location,
+        remarks,
+        companyAddress,
+        personNo: line.personNo,
+        fullName: line.fullName.trim(),
+        designation: line.designation,
+        fromDate: line.fromDate,
+        toDate: line.toDate,
+        workingDays: line.workingDays,
+        ratePerDay: line.ratePerDay,
+        paymentDate: line.paymentDate,
+        actualPayment: line.actualPayment,
+      });
+      setLines((prev) =>
+        recompute(
+          prev.map((l) =>
+            l.rowKey === rowKey
+              ? {
+                  ...l,
+                  id: saved.id,
+                  amount: Number(saved.amount || l.amount),
+                }
+              : l,
+          ),
+        ),
+      );
+      setError("");
+    } catch (err: any) {
+      setError(friendlyPublicError(err.message || "Payment line could not be saved."));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function removeLine(rowKey: string) {
+    const line = lines.find((l) => l.rowKey === rowKey);
+    const ok = window.confirm(
+      `Delete payment line for ${line?.fullName?.trim() || "this person"}? This cannot be undone.`,
+    );
+    if (!ok) return;
+    setLines((prev) => {
+      const next = prev.filter((l) => l.rowKey !== rowKey);
+      return next.length ? recompute(next) : [newEmptyLine(1, fromDate, toDate)];
+    });
+    if (line?.id) {
+      try {
+        await removeLabourPaymentLine(companySlug, line.id);
+      } catch (err: any) {
+        setError(friendlyPublicError(err.message || "Line could not be removed."));
+        loadBook(false);
+      }
+    }
+  }
+
+  const totals = useMemo(() => {
+    const amount = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+    const actual = lines.reduce((s, l) => s + (Number(l.actualPayment) || 0), 0);
+    return {
+      amount: Math.round(amount * 100) / 100,
+      actual: Math.round(actual * 100) / 100,
+      balance: Math.round((amount - actual) * 100) / 100,
+    };
+  }, [lines]);
+
+  const cell =
+    "w-full px-1.5 py-1 border-0 bg-transparent text-[10px] focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded";
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
-          <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
-            Work List
-          </Link>
-          <span>/</span>
-          <Link href={`/${companySlug}/work-list/${track}`} className="font-semibold text-blue-700 hover:underline">
-            {workListTrackLabel(track)}
-          </Link>
-          <span>/</span>
-          <Link
-            href={`/${companySlug}/work-list/${track}/expenditure`}
-            className="font-semibold text-blue-700 hover:underline"
-          >
-            Work Expenditure
-          </Link>
-          <span>/</span>
-          <span className="font-bold text-slate-700">Labour Payment</span>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
+            <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
+              Work List
+            </Link>
+            <span>/</span>
+            <Link href={`/${companySlug}/work-list/${track}`} className="font-semibold text-blue-700 hover:underline">
+              {workListTrackLabel(track)}
+            </Link>
+            <span>/</span>
+            <Link
+              href={`/${companySlug}/work-list/${track}/expenditure`}
+              className="font-semibold text-blue-700 hover:underline"
+            >
+              Work Expenditure
+            </Link>
+            <span>/</span>
+            <span className="font-bold text-slate-700">Labour Payment</span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">
+            <Banknote className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+            Labour Payment
+          </span>
+          <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
+          <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">
-          <Banknote className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-          Salary Calculation Summary
-        </span>
-        <h1 className="text-2xl font-bold text-slate-900 mt-2">Labour Payment</h1>
-        <p className="text-sm text-slate-500">
-          Built from attendance and daily wages — EPF / ESI employee and employer share like the office summary sheet.
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={addPerson}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold rounded-lg"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add person
+          </button>
+          <button
+            type="button"
+            disabled={!lines.some((l) => l.fullName.trim())}
+            onClick={() =>
+              void downloadLabourPaymentExcel({
+                companyName,
+                companyAddress,
+                nameOfWork,
+                department,
+                location,
+                remarks,
+                lines: lines
+                  .filter((l) => l.fullName.trim())
+                  .map((l) => ({
+                    personNo: l.personNo,
+                    fullName: l.fullName,
+                    designation: l.designation,
+                    fromDate: l.fromDate,
+                    toDate: l.toDate,
+                    workingDays: Number(l.workingDays) || 0,
+                    ratePerDay: Number(l.ratePerDay) || 0,
+                    amount: l.amount,
+                    totalPaymentAmount: l.totalPaymentAmount,
+                    paymentDate: l.paymentDate,
+                    actualPayment: Number(l.actualPayment) || 0,
+                    totalPaymentDone: l.totalPaymentDone,
+                    balance: l.balance,
+                  })),
+              })
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-lg disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            Download Excel
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 justify-between">
-        <div className="flex flex-wrap gap-3">
-          <label className="text-sm font-semibold text-slate-700 block">
-            Month
-            <input
-              type="month"
-              value={monthKey}
-              onChange={(e) => setMonthKey(e.target.value)}
-              className="mt-1 block px-2 py-1.5 border border-slate-300 rounded-lg text-sm"
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-xl p-4">
+        <label className="text-xs font-bold text-slate-700 block">
+          Month
+          <input
+            type="month"
+            value={monthKey}
+            onChange={(e) => setMonthKey(e.target.value)}
+            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-700 block">
+          Name Of Work
+          <div className="mt-1">
+            <ListPicker
+              value={nameOfWork}
+              options={workOptions}
+              placeholder="Select name of work"
+              onChange={onWorkPick}
+              emptyHint="No works yet — add in Work Register."
             />
-          </label>
-          <label className="text-sm font-semibold text-slate-700 block">
-            Department
-            <input
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              className="mt-1 block px-2 py-1.5 border border-slate-300 rounded-lg text-sm min-w-[180px]"
-              placeholder="Optional"
-            />
-          </label>
-          <label className="text-sm font-semibold text-slate-700 block">
-            Default P. Tax
-            <input
-              type="number"
-              value={ptaxDefault}
-              onChange={(e) => setPtaxDefault(e.target.value)}
-              className="mt-1 block px-2 py-1.5 border border-slate-300 rounded-lg text-sm w-24"
-            />
-          </label>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            void downloadSalarySummaryExcel({
-              companyName,
-              monthLabel,
-              department,
-              lines: summary.lines,
-              totals: summary.totals,
-            })
-          }
-          disabled={!summary.lines.length}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold rounded-lg disabled:opacity-50"
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden />
-          Download Excel
-        </button>
+          </div>
+        </label>
+        <label className="text-xs font-bold text-slate-700 block">
+          Department Name
+          <input
+            value={department}
+            onChange={(e) => setDepartment(e.target.value)}
+            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-700 block">
+          Location
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-700 block md:col-span-2">
+          Remarks
+          <input
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            placeholder="Optional"
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-700 block md:col-span-2 xl:col-span-3">
+          Address
+          <textarea
+            value={companyAddress}
+            onChange={(e) => setCompanyAddress(e.target.value)}
+            rows={2}
+            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </label>
       </div>
+
+      {error ? <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">{error}</div> : null}
 
       {loading ? (
-        <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading attendance wages...</div>
-      ) : error ? (
-        <div className="p-6 text-red-700 bg-red-50 border border-red-200 rounded-xl">{error}</div>
+        <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
       ) : (
-        <>
-          <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
-            <table className="min-w-[2200px] w-max text-[10px] text-slate-800 border-collapse">
-              <thead>
-                <tr className="bg-slate-100">
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[44px]">
-                    SL No
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[160px]">
-                    Employees Name
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[120px]">
-                    Designation
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
-                    UAN No
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
-                    ESIC No
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[72px]">
-                    Working day&apos;s
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[88px]">
-                    Minimum Wages Per Day
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[96px]">
-                    Gross Basic
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
-                    Earning as per Daily Work Basis
-                  </th>
-                  <th colSpan={7} className="border border-slate-400 p-1.5 text-center">
-                    Employee Share
-                  </th>
-                  <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[96px]">
-                    Net Amount
-                  </th>
-                  <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
-                    EMPLOYER&apos;S CONTRIBUTION
-                  </th>
+        <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
+          <table className="min-w-[1600px] w-max text-[10px] text-slate-800 border-collapse">
+            <thead>
+              <tr className="bg-emerald-50">
+                <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
+                  Employee details
+                </th>
+                <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
+                  Period
+                </th>
+                <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
+                  Total Billing Details
+                </th>
+                <th colSpan={4} className="border border-slate-400 p-1.5 text-center">
+                  Payment Details
+                </th>
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[88px]">
+                  Actions
+                </th>
+              </tr>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-400 p-1.5 min-w-[48px]">SL No.</th>
+                <th className="border border-slate-400 p-1.5 min-w-[140px]">Name of Person</th>
+                <th className="border border-slate-400 p-1.5 min-w-[110px]">Designation</th>
+                <th className="border border-slate-400 p-1.5 min-w-[88px]">From</th>
+                <th className="border border-slate-400 p-1.5 min-w-[88px]">To</th>
+                <th className="border border-slate-400 p-1.5 min-w-[72px]">Working Days</th>
+                <th className="border border-slate-400 p-1.5 min-w-[80px]">Rate Per Day</th>
+                <th className="border border-slate-400 p-1.5 min-w-[80px]">Amount</th>
+                <th className="border border-slate-400 p-1.5 min-w-[100px]">Total Payment Amount</th>
+                <th className="border border-slate-400 p-1.5 min-w-[96px]">Date of Payment</th>
+                <th className="border border-slate-400 p-1.5 min-w-[96px]">Actual Payment Done</th>
+                <th className="border border-slate-400 p-1.5 min-w-[96px]">Total Payment Done</th>
+                <th className="border border-slate-400 p-1.5 min-w-[80px]">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <tr key={line.rowKey} className="hover:bg-emerald-50/30">
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      type="number"
+                      min={1}
+                      value={line.personNo}
+                      onChange={(e) => patchLine(line.rowKey, { personNo: Number(e.target.value) || 1 })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      className={`${cell} text-center font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.fullName}
+                      onChange={(e) => patchLine(line.rowKey, { fullName: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="Name"
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.designation}
+                      onChange={(e) => patchLine(line.rowKey, { designation: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="Designation"
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.fromDate}
+                      onChange={(e) => patchLine(line.rowKey, { fromDate: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="DD/MM/YYYY"
+                      className={`${cell} font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.toDate}
+                      onChange={(e) => patchLine(line.rowKey, { toDate: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="DD/MM/YYYY"
+                      className={`${cell} font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      type="number"
+                      value={line.workingDays}
+                      onChange={(e) => patchLine(line.rowKey, { workingDays: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      className={`${cell} text-right font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={line.ratePerDay}
+                      onChange={(e) => patchLine(line.rowKey, { ratePerDay: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      className={`${cell} text-right font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-1 text-right font-mono font-semibold">
+                    {moneyText(line.amount)}
+                  </td>
+                  <td className="border border-slate-400 p-1 text-right font-mono font-bold">
+                    {moneyText(line.totalPaymentAmount)}
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.paymentDate}
+                      onChange={(e) => patchLine(line.rowKey, { paymentDate: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="DD/MM/YYYY"
+                      className={`${cell} font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={line.actualPayment}
+                      onChange={(e) => patchLine(line.rowKey, { actualPayment: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      className={`${cell} text-right font-mono`}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-1 text-right font-mono font-bold">
+                    {moneyText(line.totalPaymentDone)}
+                  </td>
+                  <td
+                    className={`border border-slate-400 p-1 text-right font-mono font-bold ${
+                      line.balance < 0 ? "text-rose-700" : "text-emerald-700"
+                    }`}
+                  >
+                    {moneyText(line.balance)}
+                  </td>
+                  <td className="border border-slate-400 p-1 text-center">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="Add payment installment"
+                        disabled={Boolean(busy) || !line.fullName.trim()}
+                        onClick={() => addInstallment(line.personNo)}
+                        className="text-emerald-700 hover:text-emerald-900 disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete"
+                        onClick={() => void removeLine(line.rowKey)}
+                        className="text-rose-600 hover:text-rose-800"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-                <tr className="bg-slate-50">
-                  <th className="border border-slate-400 p-1 text-center min-w-[80px]">EPF @12%</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[80px]">ESIC @0.75%</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[64px]">P. Tax</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[72px]">Allowances 1</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[72px]">Allowances 2</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[64px]">Others</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[64px]">Bonus</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[88px]">EPF @13%</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[88px]">ESI @3.25%</th>
-                  <th className="border border-slate-400 p-1 text-center min-w-[110px]">Total Contribution of ESIC &amp; EPF</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.lines.length === 0 ? (
-                  <tr>
-                    <td colSpan={20} className="border border-slate-400 p-8 text-center text-slate-400">
-                      No payable attendance days in this month. Mark attendance first.
-                    </td>
-                  </tr>
-                ) : (
-                  summary.lines.map((row, i) => (
-                    <tr key={row.employeeId} className="hover:bg-emerald-50/40">
-                      <td className="border border-slate-400 p-1.5 text-center">{i + 1}</td>
-                      <td className="border border-slate-400 p-1.5 font-semibold whitespace-nowrap">{row.fullName}</td>
-                      <td className="border border-slate-400 p-1.5 whitespace-nowrap">{row.designation}</td>
-                      <td className="border border-slate-400 p-1.5 font-mono whitespace-nowrap">{row.uan || "—"}</td>
-                      <td className="border border-slate-400 p-1.5 font-mono whitespace-nowrap">{row.esicNo || "—"}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{row.workingDays}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.dailyWage)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.grossBasic)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.earningDaily)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.epfEmployee)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.esicEmployee)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.professionalTax)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.allowance1)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.allowance2)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.others)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.bonus)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono font-bold">{moneyText(row.netAmount)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.epfEmployer)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(row.esiEmployer)}</td>
-                      <td className="border border-slate-400 p-1.5 text-right font-mono font-bold">{moneyText(row.employerTotal)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-              {summary.lines.length ? (
-                <tfoot>
-                  <tr className="bg-emerald-50 font-bold">
-                    <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
-                      Total= · {summary.totals.employees} employees
-                    </td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{summary.totals.workingDays}</td>
-                    <td className="border border-slate-400 p-1.5" />
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.grossBasic)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.earningDaily)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.epfEmployee)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.esicEmployee)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.professionalTax)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.allowance1)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.allowance2)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.others)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.bonus)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.netAmount)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.epfEmployer)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.esiEmployer)}</td>
-                    <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(summary.totals.employerTotal)}</td>
-                  </tr>
-                </tfoot>
-              ) : null}
-            </table>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl text-sm">
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
-              <div className="text-xs text-slate-500">Total employees</div>
-              <div className="text-lg font-bold">{summary.totals.employees}</div>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
-              <div className="text-xs text-slate-500">Total wages (gross)</div>
-              <div className="text-lg font-bold font-mono">₹{moneyText(summary.totals.grossBasic)}</div>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
-              <div className="text-xs text-slate-500">Total contribution ESIC & EPF (employer)</div>
-              <div className="text-lg font-bold font-mono">₹{moneyText(summary.totals.employerTotal)}</div>
-            </div>
-          </div>
-        </>
+              ))}
+              <tr className="bg-emerald-50 font-bold">
+                <td className="border border-slate-400 p-1.5 text-right" colSpan={7}>
+                  Total =
+                </td>
+                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.amount)}</td>
+                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.amount)}</td>
+                <td className="border border-slate-400 p-1.5" />
+                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.actual)}</td>
+                <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(totals.actual)}</td>
+                <td
+                  className={`border border-slate-400 p-1.5 text-right font-mono ${
+                    totals.balance < 0 ? "text-rose-700" : ""
+                  }`}
+                >
+                  {moneyText(totals.balance)}
+                </td>
+                <td className="border border-slate-400 p-1.5" />
+              </tr>
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

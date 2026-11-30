@@ -134,12 +134,12 @@ export default function DayMarkPicker({
           e.stopPropagation();
           setOpen(true);
         }}
-        className={`w-full min-w-[42px] max-w-[52px] h-6 mx-auto px-0.5 rounded text-[9px] font-bold border border-slate-300 bg-white cursor-pointer hover:border-emerald-500 inline-flex items-center justify-between gap-px ${
+        className={`w-full min-w-[28px] max-w-[34px] h-5 mx-auto px-0 rounded text-[8px] font-bold border border-slate-300 bg-white cursor-pointer hover:border-emerald-500 inline-flex items-center justify-center gap-px ${
           value ? markStyle(value) : "text-slate-400"
         }`}
       >
-        <span className="truncate flex-1 text-center leading-none">{value || "—"}</span>
-        <ChevronDown className="h-2.5 w-2.5 shrink-0 text-slate-500" aria-hidden />
+        <span className="truncate leading-none">{value || "—"}</span>
+        <ChevronDown className="h-2 w-2 shrink-0 text-slate-500" aria-hidden />
       </button>
       {menu}
     </>

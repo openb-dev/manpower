@@ -99,7 +99,8 @@ function buildPdf(opts: PdfOpts) {
 
     const headerH = 9;
     const hasDayJobs = rows.some((r) => r.dayJobs && Object.values(r.dayJobs).some(Boolean));
-    const rowH = hasDayJobs ? 28 : 8;
+    // Tall rows so job description sits vertically under each day mark (client PDF)
+    const rowH = hasDayJobs ? 52 : 8;
 
     const drawHeader = () => {
       if (y + headerH > pageH - margin) {
@@ -202,11 +203,11 @@ function buildPdf(opts: PdfOpts) {
           pdf.setTextColor(0, 0, 0);
           if (job) {
             pdf.setFont("helvetica", "normal");
-            pdf.setFontSize(4.2);
-            // Vertical text reading upward (client sample)
-            const tx = x + w / 2 + 0.6;
-            const ty = y + rowH - 1.5;
-            pdf.text(job, tx, ty, { angle: 90, maxWidth: rowH - 5 });
+            pdf.setFontSize(5);
+            // Vertical text under mark, reading upward (client sample)
+            const tx = x + w * 0.62;
+            const ty = y + rowH - 2;
+            pdf.text(job, tx, ty, { angle: 90, maxWidth: rowH - 6 });
           }
         } else {
           pdf.setFont("helvetica", "normal");
@@ -256,6 +257,12 @@ function buildPdf(opts: PdfOpts) {
 
     return pdf;
   });
+}
+
+/** Build PDF blob URL for on-screen View (caller must revoke). */
+export async function labourAttendancePdfObjectUrl(opts: PdfOpts) {
+  const pdf = await buildPdf(opts);
+  return URL.createObjectURL(pdf.output("blob"));
 }
 
 export async function downloadLabourAttendancePdf(opts: PdfOpts & { filename?: string }) {

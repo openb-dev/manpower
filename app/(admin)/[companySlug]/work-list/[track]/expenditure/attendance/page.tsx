@@ -28,6 +28,7 @@ import {
   printLabourAttendancePdf,
 } from "@/lib/downloadLabourAttendancePdf";
 import DayMarkPicker from "@/components/admin/DayMarkPicker";
+import LabourAttendanceSheetPreview from "@/components/admin/LabourAttendanceSheetPreview";
 import ListPicker from "@/components/admin/ListPicker";
 
 type SheetRow = {
@@ -48,14 +49,6 @@ type SheetRow = {
 
 const DEFAULT_ADDRESS =
   "F-3/2, 3RD FLOOR, NABANIR APARTMENT, MOHISHGOTE-DHALIPARA, KRISHNAPUR, NEW TOWN, NORTH TWENTY FOUR PARGANAS, WEST BENGAL 700102";
-
-function dayJobsText(dayJobs: Record<string, string>) {
-  return Object.keys(dayJobs)
-    .sort((a, b) => Number(a) - Number(b))
-    .map((day) => dayJobs[day])
-    .filter(Boolean)
-    .join("\n");
-}
 
 function currentMonthKey() {
   const now = new Date();
@@ -669,7 +662,7 @@ export default function WorkExpenditureAttendancePage() {
               </tr>
               <tr className="bg-slate-50">
                 {days.map((day) => (
-                  <th key={day} className="border border-slate-400 p-1 text-center min-w-[52px] font-mono">
+                  <th key={day} className="border border-slate-400 p-1 text-center min-w-[36px] w-[36px] font-mono">
                     {day}
                   </th>
                 ))}
@@ -719,19 +712,15 @@ export default function WorkExpenditureAttendancePage() {
                       className={`${cellInput} min-w-[64px] text-right font-mono`}
                     />
                   </td>
-                  <td className="border border-slate-400 p-1 align-top min-w-[120px] max-w-[160px]">
-                    <div className="whitespace-pre-wrap text-[9px] leading-snug text-slate-700 max-h-24 overflow-y-auto">
-                      {dayJobsText(row.dayJobs) || (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </div>
+                  <td className="border border-slate-400 p-1 text-center align-middle min-w-[72px] text-slate-500">
+                    {row.jobDescription.trim() || "-"}
                   </td>
                   {days.map((day) => {
                     const mark = row.markCodes?.[String(day)] || "";
                     const dayJob = row.dayJobs?.[String(day)] || "";
                     const cellBusy = busy === `${row.rowKey}-${day}`;
                     return (
-                      <td key={day} className="border border-slate-400 p-0.5 text-center align-top min-w-[52px]">
+                      <td key={day} className="border border-slate-400 p-0.5 text-center align-top min-w-[36px] w-[36px]">
                         <DayMarkPicker
                           value={mark}
                           jobDescription={dayJob}
@@ -739,14 +728,21 @@ export default function WorkExpenditureAttendancePage() {
                           ariaLabel={`Day ${day}`}
                           onChange={(next, job) => void onMarkChange(row, day, next, job)}
                         />
-                        {dayJob ? (
-                          <div
-                            className="mt-0.5 text-[7px] leading-tight text-slate-600 max-h-10 overflow-hidden"
-                            title={dayJob}
-                          >
-                            {dayJob}
-                          </div>
-                        ) : null}
+                        <div className="mt-0.5 h-[88px] flex items-end justify-center overflow-hidden">
+                          {dayJob ? (
+                            <span
+                              className="inline-block text-[7px] leading-none text-slate-700"
+                              style={{
+                                writingMode: "vertical-rl",
+                                transform: "rotate(180deg)",
+                                maxHeight: "86px",
+                              }}
+                              title={dayJob}
+                            >
+                              {dayJob}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
                     );
                   })}
@@ -839,7 +835,7 @@ export default function WorkExpenditureAttendancePage() {
 
       {viewRow ? (
         <div
-          className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/55 p-4"
+          className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/55 p-2 sm:p-4"
           role="presentation"
           onClick={() => setViewRowKey(null)}
         >
@@ -847,25 +843,12 @@ export default function WorkExpenditureAttendancePage() {
             role="dialog"
             aria-modal="true"
             aria-label={`View ${viewRow.fullName}`}
-            className="w-full max-w-4xl max-h-[90vh] overflow-auto rounded-2xl bg-white shadow-2xl p-5"
+            className="w-full max-w-[98vw] max-h-[94vh] overflow-auto rounded-xl bg-slate-100 shadow-2xl p-3 sm:p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">{viewRow.fullName || "Person"}</h2>
-                <p className="text-sm text-slate-500">
-                  {viewRow.designation || "—"}
-                  {viewRow.wagePerDay ? ` · Wage/day ₹${viewRow.wagePerDay}` : ""}
-                </p>
-                {dayJobsText(viewRow.dayJobs) ? (
-                  <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap">
-                    Job Description:{"\n"}
-                    {dayJobsText(viewRow.dayJobs)}
-                  </p>
-                ) : null}
-                <p className="text-xs text-slate-500 mt-1">
-                  {monthLabel} · {fromTo.from} – {fromTo.to}
-                </p>
+            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 mb-3 bg-slate-100/95 backdrop-blur py-1">
+              <div className="text-sm font-bold text-slate-800">
+                View — client attendance sheet
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -899,56 +882,11 @@ export default function WorkExpenditureAttendancePage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto border border-slate-300 rounded-lg">
-              <table className="min-w-full text-[11px] border-collapse">
-                <thead>
-                  <tr className="bg-slate-100">
-                    {days.map((day) => (
-                      <th key={day} className="border border-slate-300 p-1 font-mono">
-                        {day}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    {days.map((day) => {
-                      const mark = viewRow.markCodes?.[String(day)] || "";
-                      return (
-                        <td
-                          key={day}
-                          className={`border border-slate-300 p-1 text-center font-bold ${mark ? markStyle(mark) : ""}`}
-                        >
-                          {mark || "—"}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">wages</div>
-                <div className="font-mono font-bold text-lg">{viewRow.wagePerDay || "—"}</div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">Total Days</div>
-                <div className="font-mono font-bold text-lg">{daysInMonth}</div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">Present</div>
-                <div className="font-mono font-bold text-lg text-emerald-700">{viewRow.totalPresent || 0}</div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">Absent</div>
-                <div className="font-mono font-bold text-lg text-rose-700">{viewRow.absentDays || 0}</div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">Total Working</div>
-                <div className="font-mono font-bold text-lg">{viewRow.totalWorkingDay || 0}</div>
-              </div>
+            <div className="overflow-x-auto rounded-lg border border-slate-300 bg-white shadow">
+              <LabourAttendanceSheetPreview
+                {...exportMeta}
+                rows={[toExportRow(viewRow, daysInMonth)]}
+              />
             </div>
           </div>
         </div>

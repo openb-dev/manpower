@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
-import { Banknote, Download, FileText, Plus, Trash2 } from "lucide-react";
+import { Banknote, Download, Eye, FileText, Plus, Trash2 } from "lucide-react";
 import {
   loadCrmBook,
   loadLabourPaymentBook,
@@ -12,9 +12,13 @@ import {
 } from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
-import { downloadLabourPaymentExcel } from "@/lib/downloadLabourPaymentExcel";
+import {
+  downloadLabourPaymentExcel,
+  type LabourPaymentExportLine,
+} from "@/lib/downloadLabourPaymentExcel";
 import { downloadLabourPaymentPdf } from "@/lib/downloadLabourPaymentPdf";
 import { withRunningTotals } from "@/lib/labourPaymentMath";
+import LabourPaymentSheetPreview from "@/components/admin/LabourPaymentSheetPreview";
 import ListPicker from "@/components/admin/ListPicker";
 
 type PaymentLine = {
@@ -29,6 +33,8 @@ type PaymentLine = {
   ratePerDay: string;
   paymentDate: string;
   actualPayment: string;
+  payingThrough: string;
+  paymentMode: string;
   remarks: string;
   amount: number;
   totalPaymentAmount: number;
@@ -64,6 +70,8 @@ function newEmptyLine(personNo: number, fromDate: string, toDate: string): Payme
     ratePerDay: "",
     paymentDate: "",
     actualPayment: "",
+    payingThrough: "",
+    paymentMode: "",
     remarks: "",
     amount: 0,
     totalPaymentAmount: 0,
@@ -115,6 +123,8 @@ export default function LabourPaymentPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [viewOpen, setViewOpen] = useState(false);
+  const [viewPersonNo, setViewPersonNo] = useState<number | null>(null);
 
   const workOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -147,6 +157,8 @@ export default function LabourPaymentPage() {
         ratePerDay: line.ratePerDay == null ? "" : String(line.ratePerDay),
         paymentDate: line.paymentDate || "",
         actualPayment: line.actualPayment == null ? "" : String(line.actualPayment),
+        payingThrough: line.payingThrough || "",
+        paymentMode: line.paymentMode || "",
         remarks: line.remarks || "",
         amount: Number(line.amount || 0),
         totalPaymentAmount: Number(line.totalPaymentAmount || 0),
@@ -259,6 +271,8 @@ export default function LabourPaymentPage() {
         ratePerDay: line.ratePerDay,
         paymentDate: line.paymentDate,
         actualPayment: line.actualPayment,
+        payingThrough: line.payingThrough,
+        paymentMode: line.paymentMode,
       });
       setLines((prev) =>
         recompute(
@@ -268,6 +282,8 @@ export default function LabourPaymentPage() {
                   ...l,
                   id: saved.id,
                   amount: Number(saved.amount || l.amount),
+                  payingThrough: saved.payingThrough || l.payingThrough,
+                  paymentMode: saved.paymentMode || l.paymentMode,
                 }
               : l,
           ),
@@ -310,6 +326,50 @@ export default function LabourPaymentPage() {
       balance: Math.round((amount - actual) * 100) / 100,
     };
   }, [lines]);
+
+  function toExportLines(scope: PaymentLine[]): LabourPaymentExportLine[] {
+    return scope
+      .filter((l) => l.fullName.trim())
+      .map((l) => ({
+        personNo: l.personNo,
+        fullName: l.fullName,
+        designation: l.designation,
+        fromDate: l.fromDate,
+        toDate: l.toDate,
+        workingDays: Number(l.workingDays) || 0,
+        ratePerDay: Number(l.ratePerDay) || 0,
+        amount: l.amount,
+        totalPaymentAmount: l.totalPaymentAmount,
+        paymentDate: l.paymentDate,
+        actualPayment: Number(l.actualPayment) || 0,
+        totalPaymentDone: l.totalPaymentDone,
+        balance: l.balance,
+        payingThrough: l.payingThrough,
+        paymentMode: l.paymentMode,
+        remarks: l.remarks,
+      }));
+  }
+
+  const filledExportLines = useMemo(() => toExportLines(lines), [lines]);
+
+  const viewExportLines = useMemo(() => {
+    if (viewPersonNo == null) return filledExportLines;
+    return filledExportLines.filter((l) => l.personNo === viewPersonNo);
+  }, [filledExportLines, viewPersonNo]);
+
+  const exportMeta = useMemo(
+    () => ({
+      companyName,
+      companyAddress,
+      nameOfWork,
+      department,
+      location,
+    }),
+    [companyName, companyAddress, nameOfWork, department, location],
+  );
+
+  const toolBtn =
+    "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[11px] font-bold disabled:opacity-50";
 
   const cell =
     "w-full px-1.5 py-1 border-0 bg-transparent text-[10px] focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded";
@@ -354,72 +414,30 @@ export default function LabourPaymentPage() {
           </button>
           <button
             type="button"
-            disabled={!lines.some((l) => l.fullName.trim())}
+            disabled={filledExportLines.length === 0}
             onClick={() => {
-              const exportLines = lines
-                .filter((l) => l.fullName.trim())
-                .map((l) => ({
-                  personNo: l.personNo,
-                  fullName: l.fullName,
-                  designation: l.designation,
-                  fromDate: l.fromDate,
-                  toDate: l.toDate,
-                  workingDays: Number(l.workingDays) || 0,
-                  ratePerDay: Number(l.ratePerDay) || 0,
-                  amount: l.amount,
-                  totalPaymentAmount: l.totalPaymentAmount,
-                  paymentDate: l.paymentDate,
-                  actualPayment: Number(l.actualPayment) || 0,
-                  totalPaymentDone: l.totalPaymentDone,
-                  balance: l.balance,
-                  remarks: l.remarks,
-                }));
-              void downloadLabourPaymentExcel({
-                companyName,
-                companyAddress,
-                nameOfWork,
-                department,
-                location,
-                lines: exportLines,
-              });
+              setViewPersonNo(null);
+              setViewOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 border border-emerald-300 text-emerald-900 text-[11px] font-bold rounded-lg disabled:opacity-50"
+            className={`${toolBtn} border-blue-300 bg-blue-50 text-blue-900`}
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden />
+            View
+          </button>
+          <button
+            type="button"
+            disabled={filledExportLines.length === 0}
+            onClick={() => void downloadLabourPaymentExcel({ ...exportMeta, lines: filledExportLines })}
+            className={`${toolBtn} border-emerald-300 bg-emerald-50 text-emerald-900`}
           >
             <Download className="h-3.5 w-3.5" aria-hidden />
             Download Excel
           </button>
           <button
             type="button"
-            disabled={!lines.some((l) => l.fullName.trim())}
-            onClick={() => {
-              const exportLines = lines
-                .filter((l) => l.fullName.trim())
-                .map((l) => ({
-                  personNo: l.personNo,
-                  fullName: l.fullName,
-                  designation: l.designation,
-                  fromDate: l.fromDate,
-                  toDate: l.toDate,
-                  workingDays: Number(l.workingDays) || 0,
-                  ratePerDay: Number(l.ratePerDay) || 0,
-                  amount: l.amount,
-                  totalPaymentAmount: l.totalPaymentAmount,
-                  paymentDate: l.paymentDate,
-                  actualPayment: Number(l.actualPayment) || 0,
-                  totalPaymentDone: l.totalPaymentDone,
-                  balance: l.balance,
-                  remarks: l.remarks,
-                }));
-              void downloadLabourPaymentPdf({
-                companyName,
-                companyAddress,
-                nameOfWork,
-                department,
-                location,
-                lines: exportLines,
-              });
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 border border-rose-300 text-rose-900 text-[11px] font-bold rounded-lg disabled:opacity-50"
+            disabled={filledExportLines.length === 0}
+            onClick={() => void downloadLabourPaymentPdf({ ...exportMeta, lines: filledExportLines })}
+            className={`${toolBtn} border-rose-300 bg-rose-50 text-rose-900`}
           >
             <FileText className="h-3.5 w-3.5" aria-hidden />
             Download PDF
@@ -482,7 +500,7 @@ export default function LabourPaymentPage() {
         <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
       ) : (
         <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
-          <table className="min-w-[1700px] w-max text-[10px] text-slate-800 border-collapse">
+          <table className="min-w-[1900px] w-max text-[10px] text-slate-800 border-collapse">
             <thead>
               <tr className="bg-emerald-50">
                 <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
@@ -496,6 +514,12 @@ export default function LabourPaymentPage() {
                 </th>
                 <th colSpan={5} className="border border-slate-400 p-1.5 text-center">
                   Payment Details
+                </th>
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[110px] leading-tight">
+                  Paying Through
+                </th>
+                <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px] leading-tight">
+                  Mode of Payment
                 </th>
                 <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[100px]">
                   Remarks
@@ -625,6 +649,24 @@ export default function LabourPaymentPage() {
                   </td>
                   <td className="border border-slate-400 p-0.5">
                     <input
+                      value={line.payingThrough}
+                      onChange={(e) => patchLine(line.rowKey, { payingThrough: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="Who paid / through"
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
+                      value={line.paymentMode}
+                      onChange={(e) => patchLine(line.rowKey, { paymentMode: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="Cash / UPI / Bank"
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-slate-400 p-0.5">
+                    <input
                       value={line.remarks}
                       onChange={(e) => patchLine(line.rowKey, { remarks: e.target.value })}
                       onBlur={() => void persistLine(line.rowKey)}
@@ -634,6 +676,19 @@ export default function LabourPaymentPage() {
                   </td>
                   <td className="border border-slate-400 p-1 text-center">
                     <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="View"
+                        aria-label="View"
+                        disabled={!line.fullName.trim()}
+                        onClick={() => {
+                          setViewPersonNo(line.personNo);
+                          setViewOpen(true);
+                        }}
+                        className="text-blue-700 hover:text-blue-900 disabled:opacity-40"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         title="Add payment installment"
@@ -671,11 +726,62 @@ export default function LabourPaymentPage() {
                 </td>
                 <td className="border border-slate-400 p-1.5" />
                 <td className="border border-slate-400 p-1.5" />
+                <td className="border border-slate-400 p-1.5" />
+                <td className="border border-slate-400 p-1.5" />
               </tr>
             </tbody>
           </table>
         </div>
       )}
+
+      {viewOpen && viewExportLines.length > 0 ? (
+        <div
+          className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/55 p-2 sm:p-4"
+          role="presentation"
+          onClick={() => setViewOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="View labour payment sheet"
+            className="w-full max-w-[98vw] max-h-[94vh] overflow-auto rounded-xl bg-slate-100 shadow-2xl p-3 sm:p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 mb-3 bg-slate-100/95 backdrop-blur py-1">
+              <div className="text-sm font-bold text-slate-800">
+                View — client labour payment sheet
+                {viewPersonNo != null ? ` · SL ${viewPersonNo}` : ""}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={`${toolBtn} border-emerald-300 bg-emerald-50 text-emerald-900`}
+                  onClick={() => void downloadLabourPaymentExcel({ ...exportMeta, lines: viewExportLines })}
+                >
+                  Excel
+                </button>
+                <button
+                  type="button"
+                  className={`${toolBtn} border-rose-300 bg-rose-50 text-rose-900`}
+                  onClick={() => void downloadLabourPaymentPdf({ ...exportMeta, lines: viewExportLines })}
+                >
+                  PDF
+                </button>
+                <button
+                  type="button"
+                  className={`${toolBtn} border-slate-300 bg-white`}
+                  onClick={() => setViewOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-slate-300 bg-white shadow">
+              <LabourPaymentSheetPreview {...exportMeta} lines={viewExportLines} />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

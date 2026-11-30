@@ -14,6 +14,8 @@ export type LabourPaymentExportLine = {
   actualPayment: number;
   totalPaymentDone: number;
   balance: number;
+  payingThrough?: string;
+  paymentMode?: string;
   remarks?: string;
 };
 
@@ -46,8 +48,8 @@ export async function downloadLabourPaymentExcel({
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
   });
 
-  // Client PDF: 14 cols — Employee(3) Period(2) Billing(3) Payment(5) Remarks(1)
-  const lastCol = 14;
+  // 16 cols: Employee(3) Period(2) Billing(3) Payment(5) Paying Through | Mode | Remarks
+  const lastCol = 16;
   const thin = {
     top: { style: "thin" as const },
     left: { style: "thin" as const },
@@ -83,21 +85,34 @@ export async function downloadLabourPaymentExcel({
     "",
     "",
     "",
+    "Paying Through",
+    "Mode of Payment",
     "Remarks",
   ];
   sheet.mergeCells(groupRow, 1, groupRow, 3);
   sheet.mergeCells(groupRow, 4, groupRow, 5);
   sheet.mergeCells(groupRow, 6, groupRow, 8);
   sheet.mergeCells(groupRow, 9, groupRow, 13);
-  sheet.mergeCells(groupRow, 14, groupRow + 1, 14);
+  for (const col of [14, 15, 16]) {
+    sheet.mergeCells(groupRow, col, groupRow + 1, col);
+  }
   sheet.getRow(groupRow).eachCell((cell) => {
     cell.font = { bold: true, size: 9, name: "Calibri" };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
     cell.border = thin;
   });
-  sheet.getCell(groupRow, 14).border = thin;
-  sheet.getCell(groupRow + 1, 14).border = thin;
+  for (const col of [14, 15, 16]) {
+    sheet.getCell(groupRow, col).border = thin;
+    sheet.getCell(groupRow + 1, col).border = thin;
+    sheet.getCell(groupRow, col).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFDCFCE7" },
+    };
+    sheet.getCell(groupRow, col).font = { bold: true, size: 9, name: "Calibri" };
+    sheet.getCell(groupRow, col).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  }
 
   const headers = [
     "SL No.",
@@ -113,6 +128,8 @@ export async function downloadLabourPaymentExcel({
     "Actual Payment Done",
     "Total Payment Done",
     "Balance",
+    "Paying Through",
+    "Mode of Payment",
     "Remarks",
   ];
   const headerRow = sheet.getRow(7);
@@ -145,13 +162,15 @@ export async function downloadLabourPaymentExcel({
       Number(line.actualPayment || 0),
       Number(line.totalPaymentDone || 0),
       Number(line.balance || 0),
+      line.payingThrough || "",
+      line.paymentMode || "",
       line.remarks || "",
     ]);
     row.eachCell((cell, col) => {
       cell.font = { size: 8, name: "Calibri" };
       cell.border = thin;
       cell.alignment = {
-        horizontal: col === 2 || col === 3 || col === 14 ? "left" : "center",
+        horizontal: col === 2 || col === 3 || col >= 14 ? "left" : "center",
         vertical: "middle",
       };
       if ([7, 8, 9, 11, 12, 13].includes(col)) cell.numFmt = "#,##0.00";
@@ -159,7 +178,24 @@ export async function downloadLabourPaymentExcel({
   });
 
   const sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
-  const footer = sheet.addRow(["", "", "", "", "", "", "", "Total =", sumAmount, "", "", sumDone, sumBalance, ""]);
+  const footer = sheet.addRow([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Total =",
+    sumAmount,
+    "",
+    "",
+    sumDone,
+    sumBalance,
+    "",
+    "",
+    "",
+  ]);
   footer.eachCell((cell) => {
     cell.font = { bold: true, size: 8, name: "Calibri" };
     cell.border = thin;
@@ -170,7 +206,7 @@ export async function downloadLabourPaymentExcel({
     footer.getCell(c).numFmt = "#,##0.00";
   });
 
-  [6, 16, 12, 11, 11, 10, 11, 11, 14, 12, 12, 12, 11, 14].forEach((w, i) => {
+  [6, 16, 12, 11, 11, 10, 11, 11, 14, 12, 12, 12, 11, 14, 12, 12].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 

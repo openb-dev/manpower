@@ -1,14 +1,5 @@
 import type { LabourPaymentExportLine } from "@/lib/downloadLabourPaymentExcel";
 
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 async function loadJsPdf() {
   const jspdfMod: any = await import("jspdf");
   const jsPDF = jspdfMod.jsPDF ?? jspdfMod.default;
@@ -34,46 +25,39 @@ type PdfOpts = {
 
 export async function downloadLabourPaymentPdf(opts: PdfOpts) {
   const jsPDF = await loadJsPdf();
-  const {
-    companyName,
-    companyAddress,
-    nameOfWork,
-    department,
-    location,
-    lines,
-  } = opts;
+  const { companyName, companyAddress, nameOfWork, department, location, lines } = opts;
 
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
-  const margin = 8;
-  let y = 10;
+  const margin = 6;
+  let y = 8;
 
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
+  pdf.setFontSize(13);
   pdf.text(companyName, pageW / 2, y, { align: "center" });
-  y += 5;
+  y += 4.5;
   if (companyAddress) {
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
+    pdf.setFontSize(6);
     const addr = pdf.splitTextToSize(companyAddress, pageW - margin * 2);
     pdf.text(addr, pageW / 2, y, { align: "center" });
-    y += addr.length * 2.5 + 2;
+    y += addr.length * 2.3 + 1.5;
   }
 
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
+  pdf.setFontSize(7.5);
   pdf.text(`Name Of Work: ${nameOfWork || ""}`, margin, y);
-  y += 3.5;
+  y += 3.2;
   pdf.text(`Department Name : ${department || ""}`, margin, y);
-  y += 3.5;
+  y += 3.2;
   pdf.text(`Location: ${location || ""}`, margin, y);
-  y += 5;
+  y += 4.5;
 
-  // widths match client groups
-  const widths = [8, 28, 22, 18, 18, 14, 16, 18, 22, 18, 20, 20, 16, 22];
-  const markH = 6;
-  const subH = 8;
+  // 16 columns
+  const widths = [7, 22, 18, 15, 15, 12, 13, 15, 18, 15, 16, 16, 14, 18, 16, 18];
+  const markH = 5.5;
+  const subH = 7.5;
   const headerH = markH + subH;
 
   const drawHeader = () => {
@@ -81,25 +65,28 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
       pdf.addPage();
       y = margin;
     }
-    const groups: { label: string; cols: number }[] = [
+    const groups: { label: string; cols: number; spanFull?: boolean }[] = [
       { label: "Employee details", cols: 3 },
       { label: "Period", cols: 2 },
       { label: "Total Billing Details", cols: 3 },
       { label: "Payment Details", cols: 5 },
-      { label: "Remarks", cols: 1 },
+      { label: "Paying Through", cols: 1, spanFull: true },
+      { label: "Mode of Payment", cols: 1, spanFull: true },
+      { label: "Remarks", cols: 1, spanFull: true },
     ];
     let x = margin;
     let col = 0;
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(6.5);
+    pdf.setFontSize(5.5);
     groups.forEach((g) => {
       const w = widths.slice(col, col + g.cols).reduce((a, b) => a + b, 0);
-      if (g.cols === 1) {
+      if (g.spanFull) {
         pdf.rect(x, y, w, headerH);
-        pdf.text(g.label, x + w / 2, y + headerH / 2 + 1, { align: "center" });
+        const linesText = pdf.splitTextToSize(g.label, w - 1);
+        pdf.text(linesText, x + w / 2, y + headerH / 2, { align: "center" });
       } else {
         pdf.rect(x, y, w, markH);
-        pdf.text(g.label, x + w / 2, y + 4, { align: "center" });
+        pdf.text(g.label, x + w / 2, y + 3.6, { align: "center" });
       }
       x += w;
       col += g.cols;
@@ -120,15 +107,17 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
       "Total Payment Done",
       "Balance",
       "",
+      "",
+      "",
     ];
     x = margin;
-    pdf.setFontSize(5.2);
+    pdf.setFontSize(4.8);
     subs.forEach((label, i) => {
       const w = widths[i];
       if (i < 13) {
         pdf.rect(x, y + markH, w, subH);
         const linesText = pdf.splitTextToSize(label, w - 1);
-        pdf.text(linesText, x + w / 2, y + markH + 3, { align: "center" });
+        pdf.text(linesText, x + w / 2, y + markH + 2.8, { align: "center" });
       }
       x += w;
     });
@@ -139,7 +128,7 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
 
   let sumAmount = 0;
   let sumDone = 0;
-  const rowH = 7;
+  const rowH = 6.5;
 
   lines.forEach((line) => {
     sumAmount += Number(line.amount || 0);
@@ -163,6 +152,8 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
       money(Number(line.actualPayment || 0)),
       money(Number(line.totalPaymentDone || 0)),
       money(Number(line.balance || 0)),
+      line.payingThrough || "",
+      line.paymentMode || "",
       line.remarks || "",
     ];
     let x = margin;
@@ -170,11 +161,11 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
       const w = widths[i];
       pdf.rect(x, y, w, rowH);
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(5.2);
+      pdf.setFontSize(4.8);
       const linesText = pdf.splitTextToSize(String(cell), Math.max(w - 1, 2));
-      const alignLeft = i === 1 || i === 2 || i === 13;
-      if (alignLeft) pdf.text(linesText.slice(0, 2), x + 0.4, y + 2.8);
-      else pdf.text(linesText.slice(0, 2), x + w / 2, y + 2.8, { align: "center" });
+      const alignLeft = i === 1 || i === 2 || i >= 13;
+      if (alignLeft) pdf.text(linesText.slice(0, 2), x + 0.3, y + 2.5);
+      else pdf.text(linesText.slice(0, 2), x + w / 2, y + 2.5, { align: "center" });
       x += w;
     });
     y += rowH;
@@ -185,14 +176,31 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
     pdf.addPage();
     y = margin;
   }
-  const foot = ["", "", "", "", "", "", "", "Total =", money(sumAmount), "", "", money(sumDone), money(sumBalance), ""];
+  const foot = [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Total =",
+    money(sumAmount),
+    "",
+    "",
+    money(sumDone),
+    money(sumBalance),
+    "",
+    "",
+    "",
+  ];
   let fx = margin;
   foot.forEach((cell, i) => {
     const w = widths[i];
     pdf.rect(fx, y, w, rowH);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(5.5);
-    if (cell) pdf.text(String(cell), fx + w / 2, y + 4.5, { align: "center" });
+    pdf.setFontSize(5);
+    if (cell) pdf.text(String(cell), fx + w / 2, y + 4.2, { align: "center" });
     fx += w;
   });
 

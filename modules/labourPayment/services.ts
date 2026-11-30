@@ -43,6 +43,8 @@ function mapLine(row: any) {
     ratePerDay: num(row.ratePerDay),
     paymentDate: row.paymentDate || "",
     actualPayment: num(row.actualPayment),
+    payingThrough: row.payingThrough || "",
+    paymentMode: row.paymentMode || "",
     sortOrder: Number(row.sortOrder || 0),
     amount: Math.round(num(row.workingDays) * num(row.ratePerDay) * 100) / 100,
   };
@@ -168,6 +170,8 @@ export async function saveLabourPaymentLine({
   ratePerDay,
   paymentDate,
   actualPayment,
+  payingThrough,
+  paymentMode,
   sortOrder,
 }: {
   companyId: string;
@@ -188,6 +192,8 @@ export async function saveLabourPaymentLine({
   ratePerDay?: number | string;
   paymentDate?: string;
   actualPayment?: number | string;
+  payingThrough?: string;
+  paymentMode?: string;
   sortOrder?: number;
 }) {
   const name = String(fullName || "").trim();
@@ -210,6 +216,8 @@ export async function saveLabourPaymentLine({
     ratePerDay: new Prisma.Decimal(num(ratePerDay)),
     paymentDate: String(paymentDate || "").trim(),
     actualPayment: new Prisma.Decimal(num(actualPayment)),
+    payingThrough: String(payingThrough || "").trim(),
+    paymentMode: String(paymentMode || "").trim(),
     sortOrder: Number(sortOrder || 0),
   };
 

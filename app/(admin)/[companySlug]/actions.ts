@@ -452,6 +452,8 @@ export async function saveLabourPaymentLineAction(
     ratePerDay?: number | string;
     paymentDate?: string;
     actualPayment?: number | string;
+    payingThrough?: string;
+    paymentMode?: string;
     sortOrder?: number;
   },
 ) {

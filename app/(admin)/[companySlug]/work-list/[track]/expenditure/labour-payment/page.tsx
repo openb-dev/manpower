@@ -135,38 +135,9 @@ export default function LabourPaymentPage() {
   const [busy, setBusy] = useState("");
   const [viewOpen, setViewOpen] = useState(false);
   const [viewPersonNo, setViewPersonNo] = useState<number | null>(null);
-  const [attendancePeople, setAttendancePeople] = useState<
-    Array<{
-      fullName: string;
-      designation: string;
-      workingDays: number;
-      ratePerDay: number;
-    }>
-  >([]);
 
   const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
-  const personOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const opts: { value: string; label: string }[] = [];
-    for (const person of attendancePeople) {
-      const name = String(person.fullName || "").trim();
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      opts.push({ value: name, label: name });
-    }
-    for (const line of lines) {
-      const name = String(line.fullName || "").trim();
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      opts.push({ value: name, label: name });
-    }
-    return opts;
-  }, [attendancePeople, lines]);
 
   function mapServerLines(serverLines: any[], fallbackFrom: string, fallbackTo: string): PaymentLine[] {
     return recompute(
@@ -215,7 +186,6 @@ export default function LabourPaymentPage() {
         setToDate(book.to || "");
         setContracts(crm?.contracts || []);
         setSites(crm?.sites || []);
-        setAttendancePeople(book.attendancePeople || []);
         const mapped = mapServerLines(book.lines || [], book.from || "", book.to || "");
         if (!workSelected) {
           setLines([newEmptyLine(1, book.from || "", book.to || "")]);
@@ -226,7 +196,6 @@ export default function LabourPaymentPage() {
       })
       .catch((err: any) => {
         setLines([newEmptyLine(1, "", "")]);
-        setAttendancePeople([]);
         setError(friendlyPublicError(err.message || "Labour payment could not be loaded."));
       })
       .finally(() => setLoading(false));
@@ -236,75 +205,6 @@ export default function LabourPaymentPage() {
     loadBook();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companySlug, monthKey, track, nameOfWork]);
-
-  function applyAttendancePerson(rowKey: string, fullName: string) {
-    const person = attendancePeople.find(
-      (p) => p.fullName.trim().toLowerCase() === String(fullName || "").trim().toLowerCase(),
-    );
-    setLines((prev) => {
-      const next = recompute(
-        prev.map((line) =>
-          line.rowKey === rowKey
-            ? {
-                ...line,
-                fullName,
-                designation: person?.designation || line.designation || "",
-                workingDays:
-                  person != null ? String(person.workingDays || 0) : line.workingDays,
-                ratePerDay:
-                  person != null && person.ratePerDay
-                    ? String(person.ratePerDay)
-                    : line.ratePerDay,
-              }
-            : line,
-        ),
-      );
-      const line = next.find((l) => l.rowKey === rowKey);
-      if (line?.fullName.trim()) {
-        void saveLabourPaymentLineAction(companySlug, {
-          id: line.id || null,
-          track,
-          monthKey,
-          nameOfWork,
-          departmentName: department,
-          location,
-          remarks: line.remarks,
-          companyAddress,
-          personNo: line.personNo,
-          fullName: line.fullName.trim(),
-          designation: line.designation,
-          fromDate: line.fromDate,
-          toDate: line.toDate,
-          workingDays: line.workingDays,
-          ratePerDay: line.ratePerDay,
-          paymentDate: line.paymentDate,
-          actualPayment: line.actualPayment,
-          payingThrough: line.payingThrough,
-          paymentMode: line.paymentMode,
-        })
-          .then((saved) => {
-            setLines((cur) =>
-              recompute(
-                cur.map((l) =>
-                  l.rowKey === rowKey
-                    ? {
-                        ...l,
-                        id: saved.id,
-                        amount: Number(saved.amount || l.amount),
-                        designation: saved.designation || l.designation,
-                      }
-                    : l,
-                ),
-              ),
-            );
-          })
-          .catch((err: any) => {
-            setError(friendlyPublicError(err.message || "Could not save payment line."));
-          });
-      }
-      return next;
-    });
-  }
 
   function patchLine(rowKey: string, patch: Partial<PaymentLine>) {
     setLines((prev) => recompute(prev.map((l) => (l.rowKey === rowKey ? { ...l, ...patch } : l))));
@@ -492,8 +392,8 @@ export default function LabourPaymentPage() {
           <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
           <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
           <p className="text-xs text-slate-500 mt-1">
-            Select Name Of Work first. Then names and designations fill only from that work&apos;s
-            Labour Attendance — not from other sites or works.
+            Select Name Of Work first — name and designation rows then fill automatically from that
+            work&apos;s Labour Attendance (no name dropdown).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -658,18 +558,13 @@ export default function LabourPaymentPage() {
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">
-                    <ListPicker
+                    <input
                       value={line.fullName}
-                      options={personOptions}
-                      placeholder="Select from attendance"
-                      onChange={(value) => applyAttendancePerson(line.rowKey, value)}
-                      emptyHint={
-                        nameOfWork.trim()
-                          ? "No attendance names for this work — add them in Labour Attendance."
-                          : "Select Name Of Work first to load attendance names."
-                      }
-                      allowCustom={false}
-                      buttonClassName="!py-1 !text-[11px] !rounded-md !border-0 !bg-transparent hover:!bg-emerald-50"
+                      onChange={(e) => patchLine(line.rowKey, { fullName: e.target.value })}
+                      onBlur={() => void persistLine(line.rowKey)}
+                      placeholder="Name"
+                      className={cell}
+                      readOnly={Boolean(line.id && line.fullName)}
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">
@@ -677,8 +572,9 @@ export default function LabourPaymentPage() {
                       value={line.designation}
                       onChange={(e) => patchLine(line.rowKey, { designation: e.target.value })}
                       onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="From attendance"
+                      placeholder="Designation"
                       className={cell}
+                      readOnly={Boolean(line.id && line.designation)}
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">

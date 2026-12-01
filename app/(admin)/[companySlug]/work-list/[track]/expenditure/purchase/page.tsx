@@ -430,15 +430,8 @@ export default function ItemPurchasePage() {
                       className={`${cell} font-mono`}
                     />
                   </td>
-                  <td className="border border-slate-400 p-0.5">
-                    <input
-                      value={row.purchaseDate}
-                      onChange={(e) => patchRow(row.rowKey, { purchaseDate: maskDmyInput(e.target.value) })}
-                      onBlur={() => persistRow(row.rowKey)}
-                      placeholder="dd-mm-yyyy"
-                      inputMode="numeric"
-                      className={`${cell} font-mono text-center`}
-                    />
+                  <td className="border border-slate-400 p-1.5 text-center font-mono text-[11px] text-slate-700 bg-slate-50">
+                    {row.purchaseDate || "—"}
                   </td>
                   <td className="border border-slate-400 p-0.5">
                     <input

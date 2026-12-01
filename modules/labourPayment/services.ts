@@ -103,22 +103,50 @@ export async function syncLabourPaymentsFromAttendance({
   remarks?: string;
 }) {
   const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork });
-  if (existing.lines.length > 0) return existing;
-
   const attendance = await listLabourAttendance({ companyId, track, monthKey, nameOfWork });
   const range = monthRange(monthKey);
   const people = (attendance.rows || []).filter((r) => String(r.fullName || "").trim());
+  const attendancePeople = people.map((person) => ({
+    fullName: String(person.fullName || "").trim(),
+    designation: String(person.designation || "").trim(),
+    workingDays: num(person.totalWorkingDay || person.presentDays),
+    ratePerDay: num(person.wagePerDay),
+    nameOfWork: String(person.nameOfWork || "").trim(),
+    departmentName: String(person.departmentName || "").trim(),
+    location: String(person.location || "").trim(),
+  }));
+
   if (!people.length) {
     return {
       monthKey,
       ...range,
-      lines: [] as ReturnType<typeof withRunningTotals>,
+      lines: existing.lines,
+      attendancePeople,
+    };
+  }
+
+  const already = new Set(
+    existing.lines.map((line) => String(line.fullName || "").trim().toLowerCase()).filter(Boolean),
+  );
+  const missing = people.filter((person) => !already.has(String(person.fullName || "").trim().toLowerCase()));
+
+  if (!missing.length) {
+    return {
+      monthKey,
+      ...range,
+      lines: existing.lines,
+      attendancePeople,
     };
   }
 
   const address = String(companyAddress || DEFAULT_ADDRESS).trim() || DEFAULT_ADDRESS;
+  const startNo =
+    existing.lines.reduce((max, line) => Math.max(max, Number(line.personNo) || 0), 0) + 1;
+  const startSort =
+    existing.lines.reduce((max, line) => Math.max(max, Number(line.sortOrder) || 0), 0) + 1;
+
   const created = await prisma.$transaction(
-    people.map((person, index) =>
+    missing.map((person, index) =>
       prisma.labourPaymentLine.create({
         data: {
           companyId,
@@ -129,7 +157,7 @@ export async function syncLabourPaymentsFromAttendance({
           location: String(location || person.location || "").trim(),
           remarks: String(remarks || "").trim(),
           companyAddress: address,
-          personNo: index + 1,
+          personNo: startNo + index,
           fullName: person.fullName,
           designation: person.designation || "",
           fromDate: range.from,
@@ -138,16 +166,20 @@ export async function syncLabourPaymentsFromAttendance({
           ratePerDay: new Prisma.Decimal(num(person.wagePerDay)),
           paymentDate: "",
           actualPayment: new Prisma.Decimal(0),
-          sortOrder: index,
+          sortOrder: startSort + index,
         },
       }),
     ),
   );
 
+  const refreshed = await listLabourPayments({ companyId, track, monthKey, nameOfWork });
   return {
     monthKey,
     ...range,
-    lines: withRunningTotals(created.map(mapLine)),
+    lines: refreshed.lines.length
+      ? refreshed.lines
+      : withRunningTotals([...existing.lines, ...created.map(mapLine)]),
+    attendancePeople,
   };
 }
 

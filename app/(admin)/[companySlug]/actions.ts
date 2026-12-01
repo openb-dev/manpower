@@ -412,25 +412,51 @@ export async function loadLabourPaymentBook(
   const { listLabourPayments, syncLabourPaymentsFromAttendance, DEFAULT_ADDRESS } = await import(
     "@/modules/labourPayment/services"
   );
-  const data = opts?.syncFromAttendance
-    ? await syncLabourPaymentsFromAttendance({
-        companyId: company.id,
-        track,
-        monthKey,
-        nameOfWork,
-        departmentName: opts.departmentName,
-        location: opts.location,
-        companyAddress: opts.companyAddress,
-        remarks: opts.remarks,
-      })
-    : await listLabourPayments({
-        companyId: company.id,
-        track,
-        monthKey,
-        nameOfWork,
-      });
+  if (opts?.syncFromAttendance) {
+    const data = await syncLabourPaymentsFromAttendance({
+      companyId: company.id,
+      track,
+      monthKey,
+      nameOfWork,
+      departmentName: opts.departmentName,
+      location: opts.location,
+      companyAddress: opts.companyAddress,
+      remarks: opts.remarks,
+    });
+    return toClientJson({
+      ...data,
+      companyName: company.legalName || company.shortName,
+      defaultAddress: DEFAULT_ADDRESS,
+    });
+  }
+
+  const data = await listLabourPayments({
+    companyId: company.id,
+    track,
+    monthKey,
+    nameOfWork,
+  });
+  const { listLabourAttendance } = await import("@/modules/labourAttendance/services");
+  const attendance = await listLabourAttendance({
+    companyId: company.id,
+    track,
+    monthKey,
+    nameOfWork,
+  });
+  const attendancePeople = (attendance.rows || [])
+    .filter((r) => String(r.fullName || "").trim())
+    .map((person) => ({
+      fullName: String(person.fullName || "").trim(),
+      designation: String(person.designation || "").trim(),
+      workingDays: Number(person.totalWorkingDay || person.presentDays || 0),
+      ratePerDay: Number(person.wagePerDay || 0),
+      nameOfWork: String(person.nameOfWork || "").trim(),
+      departmentName: String(person.departmentName || "").trim(),
+      location: String(person.location || "").trim(),
+    }));
   return toClientJson({
     ...data,
+    attendancePeople,
     companyName: company.legalName || company.shortName,
     defaultAddress: DEFAULT_ADDRESS,
   });

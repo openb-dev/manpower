@@ -135,9 +135,38 @@ export default function LabourPaymentPage() {
   const [busy, setBusy] = useState("");
   const [viewOpen, setViewOpen] = useState(false);
   const [viewPersonNo, setViewPersonNo] = useState<number | null>(null);
+  const [attendancePeople, setAttendancePeople] = useState<
+    Array<{
+      fullName: string;
+      designation: string;
+      workingDays: number;
+      ratePerDay: number;
+    }>
+  >([]);
 
   const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+  const personOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const opts: { value: string; label: string }[] = [];
+    for (const person of attendancePeople) {
+      const name = String(person.fullName || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      opts.push({ value: name, label: name });
+    }
+    for (const line of lines) {
+      const name = String(line.fullName || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      opts.push({ value: name, label: name });
+    }
+    return opts;
+  }, [attendancePeople, lines]);
 
   function mapServerLines(serverLines: any[], fallbackFrom: string, fallbackTo: string): PaymentLine[] {
     return recompute(
@@ -164,11 +193,12 @@ export default function LabourPaymentPage() {
     );
   }
 
-  function loadBook(syncFromAttendance = false) {
+  function loadBook() {
     setLoading(true);
     Promise.all([
+      // Always pull missing people from Labour Attendance (name + designation prefilled)
       loadLabourPaymentBook(companySlug, monthKey, track, nameOfWork || undefined, {
-        syncFromAttendance,
+        syncFromAttendance: true,
         departmentName: department,
         location,
         companyAddress,
@@ -183,36 +213,92 @@ export default function LabourPaymentPage() {
         setToDate(book.to || "");
         setContracts(crm?.contracts || []);
         setSites(crm?.sites || []);
+        setAttendancePeople(book.attendancePeople || []);
         const mapped = mapServerLines(book.lines || [], book.from || "", book.to || "");
-        if (!mapped.length && !syncFromAttendance) {
-          // First open with no saved payment rows — pull from Labour Attendance once
-          return loadLabourPaymentBook(companySlug, monthKey, track, nameOfWork || undefined, {
-            syncFromAttendance: true,
-            departmentName: department,
-            location,
-            companyAddress,
-            remarks: "",
-          }).then((synced) => {
-            setFromDate(synced.from || book.from || "");
-            setToDate(synced.to || book.to || "");
-            setLines(mapServerLines(synced.lines || [], synced.from || "", synced.to || ""));
-            setError("");
-          });
-        }
         setLines(mapped.length ? mapped : [newEmptyLine(1, book.from || "", book.to || "")]);
         setError("");
       })
       .catch((err: any) => {
         setLines([newEmptyLine(1, "", "")]);
+        setAttendancePeople([]);
         setError(friendlyPublicError(err.message || "Labour payment could not be loaded."));
       })
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    loadBook(false);
+    loadBook();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companySlug, monthKey, track, nameOfWork]);
+
+  function applyAttendancePerson(rowKey: string, fullName: string) {
+    const person = attendancePeople.find(
+      (p) => p.fullName.trim().toLowerCase() === String(fullName || "").trim().toLowerCase(),
+    );
+    setLines((prev) => {
+      const next = recompute(
+        prev.map((line) =>
+          line.rowKey === rowKey
+            ? {
+                ...line,
+                fullName,
+                designation: person?.designation || line.designation || "",
+                workingDays:
+                  person != null ? String(person.workingDays || 0) : line.workingDays,
+                ratePerDay:
+                  person != null && person.ratePerDay
+                    ? String(person.ratePerDay)
+                    : line.ratePerDay,
+              }
+            : line,
+        ),
+      );
+      const line = next.find((l) => l.rowKey === rowKey);
+      if (line?.fullName.trim()) {
+        void saveLabourPaymentLineAction(companySlug, {
+          id: line.id || null,
+          track,
+          monthKey,
+          nameOfWork,
+          departmentName: department,
+          location,
+          remarks: line.remarks,
+          companyAddress,
+          personNo: line.personNo,
+          fullName: line.fullName.trim(),
+          designation: line.designation,
+          fromDate: line.fromDate,
+          toDate: line.toDate,
+          workingDays: line.workingDays,
+          ratePerDay: line.ratePerDay,
+          paymentDate: line.paymentDate,
+          actualPayment: line.actualPayment,
+          payingThrough: line.payingThrough,
+          paymentMode: line.paymentMode,
+        })
+          .then((saved) => {
+            setLines((cur) =>
+              recompute(
+                cur.map((l) =>
+                  l.rowKey === rowKey
+                    ? {
+                        ...l,
+                        id: saved.id,
+                        amount: Number(saved.amount || l.amount),
+                        designation: saved.designation || l.designation,
+                      }
+                    : l,
+                ),
+              ),
+            );
+          })
+          .catch((err: any) => {
+            setError(friendlyPublicError(err.message || "Could not save payment line."));
+          });
+      }
+      return next;
+    });
+  }
 
   function patchLine(rowKey: string, patch: Partial<PaymentLine>) {
     setLines((prev) => recompute(prev.map((l) => (l.rowKey === rowKey ? { ...l, ...patch } : l))));
@@ -309,7 +395,7 @@ export default function LabourPaymentPage() {
         await removeLabourPaymentLine(companySlug, line.id);
       } catch (err: any) {
         setError(friendlyPublicError(err.message || "Line could not be removed."));
-        loadBook(false);
+        loadBook();
       }
     }
   }
@@ -399,6 +485,9 @@ export default function LabourPaymentPage() {
           </span>
           <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
           <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Name and designation come from Labour Attendance — pick a person to fill the row.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -562,12 +651,15 @@ export default function LabourPaymentPage() {
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">
-                    <input
+                    <ListPicker
                       value={line.fullName}
-                      onChange={(e) => patchLine(line.rowKey, { fullName: e.target.value })}
-                      onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="Name"
-                      className={cell}
+                      options={personOptions}
+                      placeholder="Select from attendance"
+                      onChange={(value) => applyAttendancePerson(line.rowKey, value)}
+                      emptyHint="No attendance names yet — add people in Labour Attendance."
+                      allowCustom
+                      customPlaceholder="Type name"
+                      buttonClassName="!py-1 !text-[11px] !rounded-md !border-0 !bg-transparent hover:!bg-emerald-50"
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">
@@ -575,7 +667,7 @@ export default function LabourPaymentPage() {
                       value={line.designation}
                       onChange={(e) => patchLine(line.rowKey, { designation: e.target.value })}
                       onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="Designation"
+                      placeholder="From attendance"
                       className={cell}
                     />
                   </td>

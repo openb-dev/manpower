@@ -173,7 +173,7 @@ function DateTextInput({
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      placeholder="dd/mm/yyyy"
+      placeholder="dd-mm-yyyy"
       value={value}
       onChange={(e) => onChange(maskDmyInput(e.target.value))}
       className={className}

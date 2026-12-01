@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { DECLARATION, TERMS } from "@/server/data/joiningText.js";
-import { applicantPhotoUrl, applicationDisplayId } from "@/lib/applicantFormFields";
+import { applicantPhotoUrl, applicationDisplayId, formatDateDmy } from "@/lib/applicantFormFields";
 import { NK_LOGO_SRC, isNkCompany } from "@/lib/nkLogo";
 
 const NK_LETTERHEAD = {
@@ -23,21 +23,13 @@ function text(value: unknown) {
 
 function dmy(value: unknown) {
   if (!value) return "";
-  const raw = String(value);
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) return raw;
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-    const [y, m, d] = raw.slice(0, 10).split("-");
-    return `${d}/${m}/${y}`;
-  }
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw;
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return formatDateDmy(value, "") || String(value);
 }
 
 function hm(value: unknown) {
   if (!value) return "";
   const raw = String(value);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d{2}\/\d{2}\/\d{4}$/.test(raw)) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(raw)) return "";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat("en-IN", {

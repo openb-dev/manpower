@@ -11,6 +11,14 @@ import {
   saveLabourPaymentLineAction,
 } from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
+import { formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
+
+function normalizeDmy(value: string) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(raw)) return formatDateDmy(raw, "");
+  return maskDmyInput(raw);
+}
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import {
@@ -139,11 +147,11 @@ export default function LabourPaymentPage() {
         personNo: Number(line.personNo || 1),
         fullName: line.fullName || "",
         designation: line.designation || "",
-        fromDate: line.fromDate || fallbackFrom,
-        toDate: line.toDate || fallbackTo,
+        fromDate: normalizeDmy(line.fromDate || fallbackFrom),
+        toDate: normalizeDmy(line.toDate || fallbackTo),
         workingDays: line.workingDays == null ? "" : String(line.workingDays),
         ratePerDay: line.ratePerDay == null ? "" : String(line.ratePerDay),
-        paymentDate: line.paymentDate || "",
+        paymentDate: normalizeDmy(line.paymentDate || ""),
         actualPayment: line.actualPayment == null ? "" : String(line.actualPayment),
         payingThrough: line.payingThrough || "",
         paymentMode: line.paymentMode || "",
@@ -574,18 +582,20 @@ export default function LabourPaymentPage() {
                   <td className="border border-slate-400 p-0.5">
                     <input
                       value={line.fromDate}
-                      onChange={(e) => patchLine(line.rowKey, { fromDate: e.target.value })}
+                      onChange={(e) => patchLine(line.rowKey, { fromDate: maskDmyInput(e.target.value) })}
                       onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="DD/MM/YYYY"
+                      placeholder="dd-mm-yyyy"
+                      inputMode="numeric"
                       className={`${cell} font-mono`}
                     />
                   </td>
                   <td className="border border-slate-400 p-0.5">
                     <input
                       value={line.toDate}
-                      onChange={(e) => patchLine(line.rowKey, { toDate: e.target.value })}
+                      onChange={(e) => patchLine(line.rowKey, { toDate: maskDmyInput(e.target.value) })}
                       onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="DD/MM/YYYY"
+                      placeholder="dd-mm-yyyy"
+                      inputMode="numeric"
                       className={`${cell} font-mono`}
                     />
                   </td>
@@ -617,9 +627,10 @@ export default function LabourPaymentPage() {
                   <td className="border border-slate-400 p-0.5">
                     <input
                       value={line.paymentDate}
-                      onChange={(e) => patchLine(line.rowKey, { paymentDate: e.target.value })}
+                      onChange={(e) => patchLine(line.rowKey, { paymentDate: maskDmyInput(e.target.value) })}
                       onBlur={() => void persistLine(line.rowKey)}
-                      placeholder="DD/MM/YYYY"
+                      placeholder="dd-mm-yyyy"
+                      inputMode="numeric"
                       className={`${cell} font-mono`}
                     />
                   </td>

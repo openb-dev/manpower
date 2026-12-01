@@ -6,6 +6,7 @@ import { useParams, notFound } from "next/navigation";
 import { BookUser, Plus, Trash2 } from "lucide-react";
 import { loadCrmBook } from "../../../../actions";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
+import { maskDmyInput } from "@/lib/applicantFormFields";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -177,9 +178,14 @@ export default function IndividualLedgerPage() {
                   <input
                     value={row.date}
                     onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.rowKey === row.rowKey ? { ...r, date: e.target.value } : r)))
+                      setRows((prev) =>
+                        prev.map((r) =>
+                          r.rowKey === row.rowKey ? { ...r, date: maskDmyInput(e.target.value) } : r,
+                        ),
+                      )
                     }
-                    placeholder="DD/MM/YYYY"
+                    placeholder="dd-mm-yyyy"
+                    inputMode="numeric"
                     className={`${cell} font-mono`}
                   />
                 </td>

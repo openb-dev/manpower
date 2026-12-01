@@ -53,7 +53,7 @@ function DateTextInput({
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      placeholder="dd/mm/yyyy"
+      placeholder="dd-mm-yyyy"
       value={value}
       onChange={(e) => onChange(maskDmyInput(e.target.value))}
       className={className}
@@ -351,7 +351,7 @@ export default function WorkProgressPage() {
         return false;
       }
       if (actualCompletion.trim() && !isCompleteDate(actualCompletion)) {
-        alert("Please enter Actual date of completion as dd/mm/yyyy, or leave it blank.");
+        alert("Please enter Actual date of completion as dd-mm-yyyy, or leave it blank.");
         return false;
       }
     }

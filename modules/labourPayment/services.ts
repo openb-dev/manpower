@@ -18,8 +18,8 @@ function monthRange(monthKey: string) {
   const last = new Date(y, m, 0).getDate();
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
-    from: `01/${pad(m)}/${y}`,
-    to: `${pad(last)}/${pad(m)}/${y}`,
+    from: `01-${pad(m)}-${y}`,
+    to: `${pad(last)}-${pad(m)}-${y}`,
   };
 }
 

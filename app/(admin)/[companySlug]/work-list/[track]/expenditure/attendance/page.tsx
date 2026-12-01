@@ -13,6 +13,7 @@ import {
 } from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
+import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import {
   LABOUR_MARK_OPTIONS,
   dayUnitsForAttendance,
@@ -138,6 +139,7 @@ export default function WorkExpenditureAttendancePage() {
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
   const [contracts, setContracts] = useState<any[]>([]);
+  const [sites, setSites] = useState<any[]>([]);
   const [rows, setRows] = useState<SheetRow[]>([newEmptyRow()]);
   const [daysInMonth, setDaysInMonth] = useState(31);
   const [loading, setLoading] = useState(true);
@@ -152,22 +154,8 @@ export default function WorkExpenditureAttendancePage() {
 
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
-  const workOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const opts: { value: string; label: string; department?: string; location?: string }[] = [];
-    for (const c of contracts) {
-      const label = String(c.workName || c.clientName || "").trim();
-      if (!label || seen.has(label.toLowerCase())) continue;
-      seen.add(label.toLowerCase());
-      opts.push({
-        value: label,
-        label,
-        department: c.departmentName || "",
-        location: c.workLocation || c.location || "",
-      });
-    }
-    return opts;
-  }, [contracts]);
+  const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
+  const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
 
   const monthLabel = useMemo(() => {
     const [y, m] = monthKey.split("-").map(Number);
@@ -194,6 +182,7 @@ export default function WorkExpenditureAttendancePage() {
         setDaysInMonth(attendance.daysInMonth || 31);
         if (attendance.companyName) setCompanyName(attendance.companyName);
         setContracts(crm?.contracts || []);
+        setSites(crm?.sites || []);
 
         const loaded = (attendance.rows || []).map((row: any) => {
           const dayJobs = { ...(row.dayJobs || {}) } as Record<string, string>;
@@ -558,7 +547,8 @@ export default function WorkExpenditureAttendancePage() {
               options={workOptions}
               placeholder="Select name of work"
               onChange={onWorkPick}
-              emptyHint="No works yet — add in Work Register."
+              emptyHint={`No ${workListTrackLabel(track)} works yet — add in Work Register.`}
+              allowCustom
             />
           </div>
         </label>
@@ -571,12 +561,18 @@ export default function WorkExpenditureAttendancePage() {
           />
         </label>
         <label className="text-xs font-bold text-slate-700 block">
-          Location
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-          />
+          Site / Location
+          <div className="mt-1">
+            <ListPicker
+              value={location}
+              options={siteOptions}
+              placeholder="Select site"
+              onChange={setLocation}
+              emptyHint="No duty sites yet."
+              allowCustom
+              customPlaceholder="Type site name"
+            />
+          </div>
         </label>
       </div>
 

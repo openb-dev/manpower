@@ -498,7 +498,7 @@ model Contract {
   clientName            String        @default("") @map("client_name")
   workLocation          String?       @map("work_location")
   departmentName        String?       @map("department_name")
-  contractType          String        @default("A") @map("contract_type") // A - Manpower, B - Work, C - Office
+  contractType          String        @default("A") @map("contract_type") // A - Manpower, B - Construction, C - Supply
   workName              String?       @map("work_name")
   agreementNo           String?       @map("agreement_no")
   tenderNo              String?       @map("tender_no")

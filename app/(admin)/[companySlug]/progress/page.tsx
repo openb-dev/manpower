@@ -3,12 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { loadProgressBook } from "../actions";
+import { loadCrmBook, loadProgressBook } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
 import { isWorkListTrack, workListTrackLabel } from "@/lib/workList";
+import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { downloadWorkProgressExcel } from "@/lib/downloadWorkProgressExcel";
 import { downloadWorkProgressPdf } from "@/lib/downloadWorkProgressPdf";
+import ListPicker from "@/components/admin/ListPicker";
 import {
   adjustKindOf,
   buildProgressFooter,
@@ -96,6 +98,8 @@ export default function WorkProgressPage() {
   const workTrack = searchParams?.get("track");
   const trackLabel = isWorkListTrack(workTrack) ? workListTrackLabel(workTrack) : null;
   const [company, setCompany] = useState<any>(null);
+  const [contracts, setContracts] = useState<any[]>([]);
+  const [sites, setSites] = useState<any[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -136,13 +140,20 @@ export default function WorkProgressPage() {
   const [note, setNote] = useState("");
 
   const companyLabel = company?.legalName || company?.shortName || "M/s N.K. Enterprise";
+  const workOptions = useMemo(
+    () => workAndSiteOptions(contracts, sites, workTrack),
+    [contracts, sites, workTrack],
+  );
+  const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
 
   function loadData() {
     setLoading(true);
-    loadProgressBook(companySlug)
-      .then((data) => {
+    Promise.all([loadProgressBook(companySlug), loadCrmBook(companySlug).catch(() => null)])
+      .then(([data, crm]) => {
         setCompany(data.company || null);
         setReports(data.reports || []);
+        setContracts(crm?.contracts || []);
+        setSites(crm?.sites || []);
         setError("");
       })
       .catch((err) => {
@@ -471,7 +482,14 @@ export default function WorkProgressPage() {
     [items, raBills, lessPercent, adjustKind, sdPercent, itPercent, gstPercent, labourCessPercent],
   );
 
-  const pickedCount = reports.filter((row) => selectedIds.includes(row.id)).length;
+  const visibleReports = useMemo(() => {
+    if (!isWorkListTrack(workTrack)) return reports;
+    const allowed = new Set(workOptions.map((o) => o.value.toLowerCase()));
+    if (!allowed.size) return [];
+    return reports.filter((row) => allowed.has(String(row.nameOfWork || "").trim().toLowerCase()));
+  }, [reports, workTrack, workOptions]);
+
+  const pickedCount = visibleReports.filter((row) => selectedIds.includes(row.id)).length;
 
   return (
     <div className="space-y-5">
@@ -497,7 +515,24 @@ export default function WorkProgressPage() {
           <h1 className="text-2xl font-bold text-slate-900 mt-2">
             Work Details Report{trackLabel ? ` — ${trackLabel}` : ""}
           </h1>
-          <p className="text-sm text-slate-500">Same format as the office Excel: BOQ, R.A. bills, extra items, recoveries.</p>
+          <p className="text-sm text-slate-500">
+            {trackLabel
+              ? `Show ${trackLabel} works with box system.`
+              : "Show all site / work names with box system."}{" "}
+            Same format as the office Excel: BOQ, R.A. bills, extra items, recoveries.
+          </p>
+          {workOptions.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-1.5 max-w-3xl">
+              {workOptions.map((opt) => (
+                <span
+                  key={opt.value}
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700"
+                >
+                  {opt.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"
@@ -519,16 +554,16 @@ export default function WorkProgressPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => toggleAll(reports)}
-                disabled={!reports.length}
+                onClick={() => toggleAll(visibleReports)}
+                disabled={!visibleReports.length}
                 className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-bold rounded-lg disabled:opacity-50"
               >
-                {allRowsSelected(reports) ? "Deselect all" : "Select all"}
+                {allRowsSelected(visibleReports) ? "Deselect all" : "Select all"}
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  const picked = requireSelectedRows(reports);
+                  const picked = requireSelectedRows(visibleReports);
                   if (!picked) return;
                   void downloadWorkProgressExcel({ companyName: companyLabel, rows: picked });
                 }}
@@ -540,7 +575,7 @@ export default function WorkProgressPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const picked = requireSelectedRows(reports);
+                  const picked = requireSelectedRows(visibleReports);
                   if (!picked) return;
                   void downloadWorkProgressPdf({ companyName: companyLabel, rows: picked });
                 }}
@@ -563,9 +598,9 @@ export default function WorkProgressPage() {
                   <th className="p-2 w-8">
                     <input
                       type="checkbox"
-                      checked={allRowsSelected(reports)}
-                      onChange={() => toggleAll(reports)}
-                      aria-label={allRowsSelected(reports) ? "Deselect all" : "Select all"}
+                      checked={allRowsSelected(visibleReports)}
+                      onChange={() => toggleAll(visibleReports)}
+                      aria-label={allRowsSelected(visibleReports) ? "Deselect all" : "Select all"}
                     />
                   </th>
                   <th className="p-2">Name of work</th>
@@ -578,7 +613,7 @@ export default function WorkProgressPage() {
                 </tr>
               </thead>
               <tbody>
-                {reports.map((row) => (
+                {visibleReports.map((row) => (
                   <tr key={row.id} className="border-t border-slate-200 hover:bg-indigo-50/40">
                     <td className="p-2">
                       <input
@@ -614,10 +649,12 @@ export default function WorkProgressPage() {
                     </td>
                   </tr>
                 ))}
-                {!reports.length ? (
+                {!visibleReports.length ? (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-500">
-                      No work progress report yet. Click New report.
+                      {trackLabel
+                        ? `No ${trackLabel} progress report yet. Click New report.`
+                        : "No work progress report yet. Click New report."}
                     </td>
                   </tr>
                 ) : null}
@@ -644,7 +681,19 @@ export default function WorkProgressPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="md:col-span-2">
                   <Field no={1} label="Name of work">
-                    <textarea rows={2} value={nameOfWork} onChange={(e) => setNameOfWork(e.target.value)} className={FIELD} />
+                    <ListPicker
+                      value={nameOfWork}
+                      options={workOptions}
+                      placeholder="Select site / work name"
+                      onChange={setNameOfWork}
+                      emptyHint={
+                        trackLabel
+                          ? `No ${trackLabel} works yet — add in Work Register.`
+                          : "No works or sites yet — add in Work Register."
+                      }
+                      allowCustom
+                      customPlaceholder="Type a site or work name"
+                    />
                   </Field>
                 </div>
                 <Field no={2} label="Work Order / Agreement No.">
@@ -659,8 +708,16 @@ export default function WorkProgressPage() {
                 <Field no={5} label="Department">
                   <input value={department} onChange={(e) => setDepartment(e.target.value)} className={FIELD} />
                 </Field>
-                <Field no={6} label="Situation">
-                  <input value={situation} onChange={(e) => setSituation(e.target.value)} className={FIELD} />
+                <Field no={6} label="Situation / Site">
+                  <ListPicker
+                    value={situation}
+                    options={siteOptions}
+                    placeholder="Select site"
+                    onChange={setSituation}
+                    emptyHint="No duty sites yet."
+                    allowCustom
+                    customPlaceholder="Type site / situation"
+                  />
                 </Field>
                 <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <Field no={7} label="Stipulated date of start" required>

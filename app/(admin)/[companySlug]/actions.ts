@@ -190,10 +190,13 @@ export async function loadProcurementBook(companySlug: string) {
     include: { contract: true },
     orderBy: { purchaseDate: "desc" },
   });
-  const contracts = await prisma.contract.findMany({
-    where: { companyId: company.id, deletedAt: null },
-    select: { id: true, clientName: true, workName: true },
-  });
+  const [contracts, sites] = await Promise.all([
+    prisma.contract.findMany({
+      where: { companyId: company.id, deletedAt: null },
+      select: { id: true, clientName: true, workName: true, contractType: true },
+    }),
+    loadDutySites(company.id),
+  ]);
   return toClientJson({
     company: {
       id: company.id,
@@ -203,6 +206,7 @@ export async function loadProcurementBook(companySlug: string) {
     },
     purchases,
     contracts,
+    sites,
   });
 }
 

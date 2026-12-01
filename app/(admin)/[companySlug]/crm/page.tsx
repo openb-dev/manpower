@@ -4,8 +4,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { loadCrmBook } from "../actions";
-import { isWorkListTrack, workListTrackLabel } from "@/lib/workList";
+import {
+  isWorkListTrack,
+  workKindLabel,
+  workListTrackContractType,
+  workListTrackLabel,
+} from "@/lib/workList";
+import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
+import ListPicker from "@/components/admin/ListPicker";
 import { formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
 import {
   downloadEmdRegisterExcel,
@@ -49,12 +56,6 @@ import {
   Printer,
   Pencil,
 } from "lucide-react";
-
-function workKindLabel(type?: string | null) {
-  if (type === "B") return "B · Building / electrical work";
-  if (type === "C") return "C · Office / service";
-  return "A · Supply people";
-}
 
 function moneyCell(value: unknown) {
   if (value == null || value === "") return "—";
@@ -390,6 +391,7 @@ export default function CrmPage() {
   const companySlug = params?.companySlug as string;
   const workTrack = searchParams?.get("track");
   const trackLabel = isWorkListTrack(workTrack) ? workListTrackLabel(workTrack) : null;
+  const trackContractType = isWorkListTrack(workTrack) ? workListTrackContractType(workTrack) : null;
 
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [sites, setSites] = useState<any[]>([]);
@@ -402,7 +404,15 @@ export default function CrmPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState(trackContractType || "ALL");
+  const [siteFilter, setSiteFilter] = useState("");
+  const [workNameFilter, setWorkNameFilter] = useState("");
+
+  useEffect(() => {
+    setTypeFilter(trackContractType || "ALL");
+    setSiteFilter("");
+    setWorkNameFilter("");
+  }, [trackContractType]);
 
   // View / Print Modal
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -591,7 +601,7 @@ export default function CrmPage() {
     setClientName("");
     setLocationName("");
     setDepartmentName("");
-    setContractType("A");
+    setContractType(trackContractType || "A");
     setWorkName("");
     setAgreementNo("");
     setWorkStatus("IN_PROGRESS");
@@ -953,8 +963,20 @@ export default function CrmPage() {
     }
   }
 
-  // Filtered contracts
+  const allSiteWorkNames = useMemo(
+    () => workAndSiteOptions(contracts, sites, workTrack),
+    [contracts, sites, workTrack],
+  );
+  const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+  const workNameOptions = useMemo(
+    () => workAndSiteOptions(contracts, [], workTrack),
+    [contracts, workTrack],
+  );
+
+  // Filtered contracts — when opened from a Work List track, only that track's works
   const filteredContracts = useMemo(() => {
+    const siteQ = siteFilter.trim().toLowerCase();
+    const workQ = workNameFilter.trim().toLowerCase();
     return contracts.filter((c) => {
       // Search text
       const q = searchQuery.toLowerCase().trim();
@@ -977,12 +999,18 @@ export default function CrmPage() {
       // Status
       const matchStatus = statusFilter === "ALL" || c.workStatus === statusFilter;
 
-      // Type
-      const matchType = typeFilter === "ALL" || c.contractType === typeFilter;
+      // Type (locked to track when opened from Work List)
+      const effectiveType = trackContractType || typeFilter;
+      const matchType = effectiveType === "ALL" || c.contractType === effectiveType;
 
-      return matchSearch && matchStatus && matchType;
+      const location = String(c.workLocation || "").toLowerCase();
+      const workName = String(c.workName || c.clientName || "").toLowerCase();
+      const matchSite = !siteQ || location === siteQ || location.includes(siteQ) || workName.includes(siteQ);
+      const matchWork = !workQ || workName === workQ || workName.includes(workQ);
+
+      return matchSearch && matchStatus && matchType && matchSite && matchWork;
     });
-  }, [contracts, searchQuery, statusFilter, typeFilter]);
+  }, [contracts, searchQuery, statusFilter, typeFilter, trackContractType, siteFilter, workNameFilter]);
 
   const emdRows = useMemo(() => {
     return filteredContracts
@@ -1093,17 +1121,17 @@ export default function CrmPage() {
     );
   }
 
-  // Totals for KPIs
-  const totalTenderValue = contracts.reduce((acc, c) => acc + Number(c.tenderAmount || 0), 0);
-  const totalEmdLocked = contracts
+  // Totals for KPIs (respect track / kind-of-work filter)
+  const totalTenderValue = filteredContracts.reduce((acc, c) => acc + Number(c.tenderAmount || 0), 0);
+  const totalEmdLocked = filteredContracts
     .filter((c) => c.emdStatus === "ACTIVE" || c.emdStatus === "SUBMITTED")
     .reduce((acc, c) => acc + Number(c.emdAmount || 0), 0);
-  const totalPgActive = contracts
+  const totalPgActive = filteredContracts
     .filter((c) => c.pgStatus === "ACTIVE" || c.pgStatus === "SUBMITTED")
     .reduce((acc, c) => acc + Number(c.pgAmount || 0), 0);
-  const totalGrossBilled = contracts.reduce((acc, c) => acc + Number(c.grossAmount || 0), 0);
-  const totalDeductionsAll = contracts.reduce((acc, c) => acc + Number(c.totalDeductions || 0), 0);
-  const totalNetRealized = contracts.reduce((acc, c) => acc + Number(c.netAmount || 0), 0);
+  const totalGrossBilled = filteredContracts.reduce((acc, c) => acc + Number(c.grossAmount || 0), 0);
+  const totalDeductionsAll = filteredContracts.reduce((acc, c) => acc + Number(c.totalDeductions || 0), 0);
+  const totalNetRealized = filteredContracts.reduce((acc, c) => acc + Number(c.netAmount || 0), 0);
 
   // Status helper badges
   function renderWorkStatusBadge(st: string) {
@@ -1190,13 +1218,42 @@ export default function CrmPage() {
             Work Register{trackLabel ? ` — ${trackLabel}` : ""}
           </h1>
           <p className="text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">
-            Add a work here. Tender money is the amount you give when applying. Bank guarantee is the amount you give after winning.
+            {trackLabel
+              ? `Show ${trackLabel} works with box system.`
+              : "Show all category of work with box system (Manpower / Construction / Supply)."}{" "}
+            Use the site and name-of-work dropdowns to pick a record. Tender money is when applying;
+            bank guarantee is after winning.
           </p>
-          {sites.length > 0 ? (
-            <p className="text-xs text-slate-500 mt-2">
-              Duty sites: {sites.map((site) => site.name).join(", ")}
-            </p>
-          ) : null}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
+            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+              Site
+              <div className="mt-1.5">
+                <ListPicker
+                  value={siteFilter}
+                  options={siteOptions}
+                  placeholder="Select site"
+                  onChange={setSiteFilter}
+                  emptyHint="No duty sites yet."
+                  allowCustom
+                  customPlaceholder="Type site name"
+                />
+              </div>
+            </label>
+            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+              Name of work
+              <div className="mt-1.5">
+                <ListPicker
+                  value={workNameFilter}
+                  options={workNameOptions.length ? workNameOptions : allSiteWorkNames}
+                  placeholder={trackLabel ? `Select ${trackLabel} work` : "Select name of work"}
+                  onChange={setWorkNameFilter}
+                  emptyHint="No works yet — add a Work Register entry."
+                  allowCustom
+                  customPlaceholder="Type work name"
+                />
+              </div>
+            </label>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1214,8 +1271,10 @@ export default function CrmPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Works</div>
-          <div className="text-2xl font-black text-slate-900 mt-0.5">{contracts.length}</div>
-          <div className="text-[10px] text-slate-500 mt-1">Contracts & Tenders</div>
+          <div className="text-2xl font-black text-slate-900 mt-0.5">{filteredContracts.length}</div>
+          <div className="text-[10px] text-slate-500 mt-1">
+            {trackLabel ? `${trackLabel} works` : "Contracts & Tenders"}
+          </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
@@ -1314,14 +1373,15 @@ export default function CrmPage() {
           <div className="flex items-center gap-2 text-xs">
             <span className="text-slate-400 font-medium">Kind of work:</span>
             <select
-              value={typeFilter}
+              value={trackContractType || typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              disabled={Boolean(trackContractType)}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-70"
             >
               <option value="ALL">All kinds</option>
-              <option value="A">A · Supply people</option>
-              <option value="B">B · Building / electrical work</option>
-              <option value="C">C · Office / service</option>
+              <option value="A">A · Manpower</option>
+              <option value="B">B · Construction</option>
+              <option value="C">C · Supply</option>
             </select>
           </div>
         </div>
@@ -1381,16 +1441,26 @@ export default function CrmPage() {
           </div>
           <div className="text-base font-bold text-slate-800">No Work Register Entries Found</div>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            {searchQuery || statusFilter !== "ALL" || typeFilter !== "ALL"
+            {searchQuery ||
+            statusFilter !== "ALL" ||
+            typeFilter !== "ALL" ||
+            siteFilter ||
+            workNameFilter
               ? "No records matched your search and filter criteria. Try resetting filters."
               : "No contract or tender records have been registered yet. Click '+ New Work Register Entry' to record your first contract."}
           </p>
-          {(searchQuery || statusFilter !== "ALL" || typeFilter !== "ALL") && (
+          {(searchQuery ||
+            statusFilter !== "ALL" ||
+            typeFilter !== "ALL" ||
+            siteFilter ||
+            workNameFilter) && (
             <button
               onClick={() => {
                 setSearchQuery("");
                 setStatusFilter("ALL");
-                setTypeFilter("ALL");
+                setTypeFilter(trackContractType || "ALL");
+                setSiteFilter("");
+                setWorkNameFilter("");
               }}
               className="text-xs font-bold text-indigo-600 hover:text-indigo-800"
             >
@@ -1911,8 +1981,34 @@ export default function CrmPage() {
                     <h3 className="text-sm font-bold text-slate-800">Before the Work Register</h3>
                     <p className="text-xs text-slate-500">Fill client name and location first. These stay off the Excel sheet.</p>
                   </div>
+                  <label className="block text-xs font-bold text-slate-700">
+                    Kind of work
+                    <select
+                      value={contractType}
+                      onChange={(e) => setContractType(e.target.value)}
+                      disabled={Boolean(trackContractType)}
+                      className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-50"
+                    >
+                      <option value="A">A · Manpower</option>
+                      <option value="B">B · Construction</option>
+                      <option value="C">C · Supply</option>
+                    </select>
+                  </label>
                   <RegisterField label="Client name" value={clientName} onChange={setClientName} placeholder="e.g. K. Das & Co." />
-                  <RegisterField label="Location" value={locationName} onChange={setLocationName} placeholder="e.g. Kolkata / site name" />
+                  <label className="block text-xs font-bold text-slate-700">
+                    Site / Location
+                    <div className="mt-1">
+                      <ListPicker
+                        value={locationName}
+                        options={siteOptions}
+                        placeholder="Select site"
+                        onChange={setLocationName}
+                        emptyHint="No duty sites yet."
+                        allowCustom
+                        customPlaceholder="Type site name"
+                      />
+                    </div>
+                  </label>
                 </div>
               )}
 

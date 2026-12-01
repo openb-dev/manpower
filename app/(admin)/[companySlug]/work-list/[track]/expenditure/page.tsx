@@ -65,8 +65,9 @@ export default function WorkListExpenditurePage() {
           Work Expenditure — {workListTrackLabel(track)}
         </h1>
         <p className="text-sm text-slate-500">
-          1 Items Purchase · 2 Labour Attendance · 3 Labour Payment · 4 Individual Ledger · 5 Office
-          Administration · 6 Individual Payment · 7 Total Expenditure
+          Show {workListTrackLabel(track)} works with box system. 1 Items Purchase · 2 Labour
+          Attendance · 3 Labour Payment · 4 Individual Ledger · 5 Office Administration · 6 Individual
+          Payment · 7 Total Expenditure.
         </p>
       </div>
 

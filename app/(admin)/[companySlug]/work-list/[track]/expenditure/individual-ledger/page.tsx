@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
 import { BookUser, Plus, Trash2 } from "lucide-react";
+import { loadCrmBook } from "../../../../actions";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
+import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
+import ListPicker from "@/components/admin/ListPicker";
 
 type LedgerRow = {
   rowKey: string;
@@ -40,7 +43,26 @@ export default function IndividualLedgerPage() {
   const track = trackParam as WorkListTrack;
 
   const [personName, setPersonName] = useState("");
+  const [nameOfWork, setNameOfWork] = useState("");
+  const [location, setLocation] = useState("");
+  const [contracts, setContracts] = useState<any[]>([]);
+  const [sites, setSites] = useState<any[]>([]);
   const [rows, setRows] = useState<LedgerRow[]>([newRow()]);
+
+  const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
+  const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+
+  useEffect(() => {
+    loadCrmBook(companySlug)
+      .then((crm) => {
+        setContracts(crm?.contracts || []);
+        setSites(crm?.sites || []);
+      })
+      .catch(() => {
+        setContracts([]);
+        setSites([]);
+      });
+  }, [companySlug]);
 
   const totals = useMemo(() => {
     const debit = rows.reduce((s, r) => s + (Number(r.debit) || 0), 0);
@@ -81,10 +103,39 @@ export default function IndividualLedgerPage() {
           Individual Ledger
         </span>
         <h1 className="text-xl font-bold text-slate-900 mt-2">4. Individual Ledger</h1>
-        <p className="text-sm text-slate-500">Person-wise debit / credit ledger for {workListTrackLabel(track)}.</p>
+        <p className="text-sm text-slate-500">
+          Person-wise debit / credit ledger — {workListTrackLabel(track)} works only.
+        </p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 bg-white border border-slate-200 rounded-xl p-4">
+        <label className="text-xs font-bold text-slate-700 block min-w-[220px]">
+          Name Of Work
+          <div className="mt-1">
+            <ListPicker
+              value={nameOfWork}
+              options={workOptions}
+              placeholder="Select name of work"
+              onChange={setNameOfWork}
+              emptyHint={`No ${workListTrackLabel(track)} works yet — add in Work Register.`}
+              allowCustom
+            />
+          </div>
+        </label>
+        <label className="text-xs font-bold text-slate-700 block min-w-[220px]">
+          Site / Location
+          <div className="mt-1">
+            <ListPicker
+              value={location}
+              options={siteOptions}
+              placeholder="Select site"
+              onChange={setLocation}
+              emptyHint="No duty sites yet."
+              allowCustom
+              customPlaceholder="Type site name"
+            />
+          </div>
+        </label>
         <label className="text-xs font-bold text-slate-700 block min-w-[220px]">
           Name of Person
           <input

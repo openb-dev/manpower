@@ -9,7 +9,9 @@ import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
 import { moneyText } from "@/lib/purchaseGstr";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
+import { contractsForTrack, dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { downloadItemPurchaseExcel } from "@/lib/downloadItemPurchaseExcel";
+import ListPicker from "@/components/admin/ListPicker";
 
 const FIELD =
   "w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white";
@@ -44,6 +46,7 @@ export default function ItemPurchasePage() {
   const [company, setCompany] = useState<any>(null);
   const [purchases, setPurchases] = useState<any[]>([]);
   const [contracts, setContracts] = useState<any[]>([]);
+  const [sites, setSites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -56,6 +59,7 @@ export default function ItemPurchasePage() {
       .then((data) => {
         setPurchases(data.purchases || []);
         setContracts(data.contracts || []);
+        setSites(data.sites || []);
         setCompany(data.company || null);
         setError("");
       })
@@ -69,6 +73,10 @@ export default function ItemPurchasePage() {
   useEffect(() => {
     loadData();
   }, [companySlug]);
+
+  const trackContracts = useMemo(() => contractsForTrack(contracts, track), [contracts, track]);
+  const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
+  const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
 
   const totalAmount = useMemo(
     () => purchases.reduce((sum, row) => sum + Number(row.amount || 0), 0),
@@ -200,8 +208,21 @@ export default function ItemPurchasePage() {
         </span>
         <h1 className="text-2xl font-bold text-slate-900 mt-2">{companyName}</h1>
         <p className="text-sm text-slate-500">
-          Client purchase sheet — item, qty, shop, bill, payment and delivery.
+          Client purchase sheet — item, qty, shop, bill, payment and delivery. Links only to{" "}
+          {workListTrackLabel(track)} works.
         </p>
+        {workOptions.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5 max-w-3xl">
+            {workOptions.map((opt) => (
+              <span
+                key={opt.value}
+                className="inline-flex items-center px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700"
+              >
+                {opt.label}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2 justify-end">
@@ -376,11 +397,15 @@ export default function ItemPurchasePage() {
                   className={FIELD}
                 />
               </Field>
-              <Field label="Purchase Location">
-                <input
+              <Field label="Purchase Location (Site)">
+                <ListPicker
                   value={form.purchaseLocation}
-                  onChange={(e) => patchForm({ purchaseLocation: e.target.value })}
-                  className={FIELD}
+                  options={siteOptions}
+                  placeholder="Select site"
+                  onChange={(value) => patchForm({ purchaseLocation: value })}
+                  emptyHint="No duty sites yet."
+                  allowCustom
+                  customPlaceholder="Type site / location"
                 />
               </Field>
               <Field label="Bill No">
@@ -423,11 +448,15 @@ export default function ItemPurchasePage() {
                   className={FIELD}
                 />
               </Field>
-              <Field label="Delivery Place">
-                <input
+              <Field label="Delivery Place (Site)">
+                <ListPicker
                   value={form.deliveryPlace}
-                  onChange={(e) => patchForm({ deliveryPlace: e.target.value })}
-                  className={FIELD}
+                  options={siteOptions}
+                  placeholder="Select site"
+                  onChange={(value) => patchForm({ deliveryPlace: value })}
+                  emptyHint="No duty sites yet."
+                  allowCustom
+                  customPlaceholder="Type delivery site"
                 />
               </Field>
               <Field label="Delivery Date (dd/mm/yyyy)">
@@ -451,7 +480,7 @@ export default function ItemPurchasePage() {
                     className={FIELD}
                   >
                     <option value="">General</option>
-                    {contracts.map((c) => (
+                    {trackContracts.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.workName || c.clientName}
                       </option>

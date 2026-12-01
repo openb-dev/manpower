@@ -509,10 +509,10 @@ export default function LabourPaymentPage() {
                 <th colSpan={2} className="border border-slate-400 p-1.5 text-center">
                   Period
                 </th>
-                <th colSpan={3} className="border border-slate-400 p-1.5 text-center">
+                <th colSpan={4} className="border border-slate-400 p-1.5 text-center">
                   Total Billing Details
                 </th>
-                <th colSpan={5} className="border border-slate-400 p-1.5 text-center">
+                <th colSpan={4} className="border border-slate-400 p-1.5 text-center">
                   Payment Details
                 </th>
                 <th rowSpan={2} className="border border-slate-400 p-1.5 text-center align-middle min-w-[110px] leading-tight">

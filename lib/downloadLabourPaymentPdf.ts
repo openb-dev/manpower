@@ -68,8 +68,10 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
     const groups: { label: string; cols: number; spanFull?: boolean }[] = [
       { label: "Employee details", cols: 3 },
       { label: "Period", cols: 2 },
-      { label: "Total Billing Details", cols: 3 },
-      { label: "Payment Details", cols: 5 },
+      // Client PDF: Working Days, Rate Per Day, Amount, Total Payment Amount
+      { label: "Total Billing Details", cols: 4 },
+      // Date of Payment, Actual Payment Done, Total Payment Done, Balance
+      { label: "Payment Details", cols: 4 },
       { label: "Paying Through", cols: 1, spanFull: true },
       { label: "Mode of Payment", cols: 1, spanFull: true },
       { label: "Remarks", cols: 1, spanFull: true },

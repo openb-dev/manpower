@@ -80,8 +80,8 @@ export async function downloadLabourPaymentExcel({
     "Total Billing Details",
     "",
     "",
-    "Payment Details",
     "",
+    "Payment Details",
     "",
     "",
     "",
@@ -91,8 +91,10 @@ export async function downloadLabourPaymentExcel({
   ];
   sheet.mergeCells(groupRow, 1, groupRow, 3);
   sheet.mergeCells(groupRow, 4, groupRow, 5);
-  sheet.mergeCells(groupRow, 6, groupRow, 8);
-  sheet.mergeCells(groupRow, 9, groupRow, 13);
+  // Billing: Working Days, Rate Per Day, Amount, Total Payment Amount
+  sheet.mergeCells(groupRow, 6, groupRow, 9);
+  // Payment: Date of Payment, Actual Payment Done, Total Payment Done, Balance
+  sheet.mergeCells(groupRow, 10, groupRow, 13);
   for (const col of [14, 15, 16]) {
     sheet.mergeCells(groupRow, col, groupRow + 1, col);
   }

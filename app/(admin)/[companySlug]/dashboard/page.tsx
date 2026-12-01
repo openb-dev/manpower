@@ -61,7 +61,7 @@ export default function DashboardPage() {
     { href: `/${companySlug}/attendance`, label: "Attendance", note: "Daily muster and wages", icon: CalendarCheck },
   ];
   const officeLinks = [
-    { href: `/${companySlug}/work-list`, label: "Work List", note: "Manpower / Construction → register, progress, expenditure", icon: ListTree },
+    { href: `/${companySlug}/work-list`, label: "Work List", note: "Manpower / Construction / Supply → register, progress, expenditure", icon: ListTree },
     { href: `/${companySlug}/clients`, label: "Clients Details", note: "Department officers, contacts, emails, addresses", icon: Contact },
     { href: `/${companySlug}/accounts`, label: "Bills", note: "GeM tax invoice / wage bill", icon: Receipt },
     { href: `/${companySlug}/procurement`, label: "Purchases", note: "Materials bought for work", icon: ShoppingBag },

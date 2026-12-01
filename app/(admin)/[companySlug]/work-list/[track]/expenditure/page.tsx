@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
 import {
   Banknote,
+  BookUser,
   CalendarCheck,
   Building2,
-  ArrowLeftRight,
   CircleDollarSign,
   ShoppingBag,
   UserRound,
@@ -23,12 +23,12 @@ import {
 
 const ICONS = {
   purchase: ShoppingBag,
-  "labour-payment": Banknote,
-  "individual-payment": UserRound,
   attendance: CalendarCheck,
+  "labour-payment": Banknote,
+  "individual-ledger": BookUser,
   "office-admin": Building2,
-  "received-expenses": ArrowLeftRight,
-  "petty-cash": CircleDollarSign,
+  "individual-payment": UserRound,
+  "total-expenditure": CircleDollarSign,
 } as const;
 
 export default function WorkListExpenditurePage() {
@@ -65,7 +65,8 @@ export default function WorkListExpenditurePage() {
           Work Expenditure — {workListTrackLabel(track)}
         </h1>
         <p className="text-sm text-slate-500">
-          Purchase, labour payment, attendance, office admin, and petty cash total.
+          1 Items Purchase · 2 Labour Attendance · 3 Labour Payment · 4 Individual Ledger · 5 Office
+          Administration · 6 Individual Payment · 7 Total Expenditure
         </p>
       </div>
 
@@ -77,7 +78,7 @@ export default function WorkListExpenditurePage() {
             title={item.label}
             note={item.note}
             icon={ICONS[item.id]}
-            accent={item.id === "petty-cash" ? "amber" : "slate"}
+            accent={item.id === "total-expenditure" ? "amber" : "slate"}
           />
         ))}
       </div>

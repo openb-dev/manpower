@@ -54,7 +54,15 @@ export default function WorkListTrackPage() {
             title={item.label}
             note={item.note}
             icon={ICONS[item.id]}
-            accent={item.id === "expenditure" ? "amber" : track === "manpower" ? "blue" : "teal"}
+            accent={
+              item.id === "expenditure"
+                ? "amber"
+                : track === "manpower"
+                  ? "blue"
+                  : track === "supply"
+                    ? "amber"
+                    : "teal"
+            }
           />
         ))}
       </div>

@@ -60,10 +60,10 @@ export default function LabourPaymentSheetPreview({
             <th colSpan={2} className="border border-black p-1 text-center bg-emerald-50">
               Period
             </th>
-            <th colSpan={3} className="border border-black p-1 text-center bg-emerald-50">
+            <th colSpan={4} className="border border-black p-1 text-center bg-emerald-50">
               Total Billing Details
             </th>
-            <th colSpan={5} className="border border-black p-1 text-center bg-emerald-50">
+            <th colSpan={4} className="border border-black p-1 text-center bg-emerald-50">
               Payment Details
             </th>
             <th rowSpan={2} className="border border-black p-1 text-center align-middle bg-emerald-50 min-w-[90px] leading-tight">

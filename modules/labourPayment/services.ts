@@ -83,6 +83,14 @@ export async function listLabourPayments({
   };
 }
 
+function personKey(name: unknown) {
+  return String(name || "").trim().toLowerCase();
+}
+
+function lineHasPayment(line: { actualPayment?: unknown; paymentDate?: unknown }) {
+  return num(line.actualPayment) > 0 || Boolean(String(line.paymentDate || "").trim());
+}
+
 export async function syncLabourPaymentsFromAttendance({
   companyId,
   track,
@@ -102,9 +110,46 @@ export async function syncLabourPaymentsFromAttendance({
   companyAddress?: string;
   remarks?: string;
 }) {
-  const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork });
-  const attendance = await listLabourAttendance({ companyId, track, monthKey, nameOfWork });
   const range = monthRange(monthKey);
+  const work = String(nameOfWork || "").trim();
+
+  // Do not sync the whole track when Name Of Work is blank — that mixed every site's
+  // attendance into one payment sheet (e.g. names that are not on the work you are viewing).
+  if (!work) {
+    const existing = await listLabourPayments({ companyId, track, monthKey });
+    return {
+      monthKey,
+      ...range,
+      lines: existing.lines,
+      attendancePeople: [] as Array<{
+        fullName: string;
+        designation: string;
+        workingDays: number;
+        ratePerDay: number;
+        nameOfWork: string;
+        departmentName: string;
+        location: string;
+      }>,
+      syncSkipped: true as const,
+    };
+  }
+
+  // Clear leftover unpaid rows created when Name Of Work was blank (mixed-site sync bug)
+  await prisma.labourPaymentLine.updateMany({
+    where: {
+      companyId,
+      track,
+      monthKey,
+      deletedAt: null,
+      nameOfWork: "",
+      actualPayment: 0,
+      paymentDate: "",
+    },
+    data: { deletedAt: new Date() },
+  });
+
+  const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork: work });
+  const attendance = await listLabourAttendance({ companyId, track, monthKey, nameOfWork: work });
   const people = (attendance.rows || []).filter((r) => String(r.fullName || "").trim());
   const attendancePeople = people.map((person) => ({
     fullName: String(person.fullName || "").trim(),
@@ -115,44 +160,47 @@ export async function syncLabourPaymentsFromAttendance({
     departmentName: String(person.departmentName || "").trim(),
     location: String(person.location || "").trim(),
   }));
+  const attendanceNames = new Set(attendancePeople.map((p) => personKey(p.fullName)));
 
-  if (!people.length) {
-    return {
-      monthKey,
-      ...range,
-      lines: existing.lines,
-      attendancePeople,
-    };
+  // Drop unpaid rows that are no longer on this work's attendance sheet
+  const orphans = existing.lines.filter(
+    (line) => line.id && !attendanceNames.has(personKey(line.fullName)) && !lineHasPayment(line),
+  );
+  if (orphans.length) {
+    await prisma.labourPaymentLine.updateMany({
+      where: { id: { in: orphans.map((line) => line.id) }, companyId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
   }
 
-  const already = new Set(
-    existing.lines.map((line) => String(line.fullName || "").trim().toLowerCase()).filter(Boolean),
-  );
-  const missing = people.filter((person) => !already.has(String(person.fullName || "").trim().toLowerCase()));
+  const kept = existing.lines.filter((line) => !orphans.some((o) => o.id === line.id));
+  const already = new Set(kept.map((line) => personKey(line.fullName)).filter(Boolean));
+  const missing = people.filter((person) => !already.has(personKey(person.fullName)));
 
   if (!missing.length) {
+    const refreshed = orphans.length
+      ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
+      : { lines: kept };
     return {
       monthKey,
       ...range,
-      lines: existing.lines,
+      lines: refreshed.lines,
       attendancePeople,
     };
   }
 
   const address = String(companyAddress || DEFAULT_ADDRESS).trim() || DEFAULT_ADDRESS;
-  const startNo =
-    existing.lines.reduce((max, line) => Math.max(max, Number(line.personNo) || 0), 0) + 1;
-  const startSort =
-    existing.lines.reduce((max, line) => Math.max(max, Number(line.sortOrder) || 0), 0) + 1;
+  const startNo = kept.reduce((max, line) => Math.max(max, Number(line.personNo) || 0), 0) + 1;
+  const startSort = kept.reduce((max, line) => Math.max(max, Number(line.sortOrder) || 0), 0) + 1;
 
-  const created = await prisma.$transaction(
+  await prisma.$transaction(
     missing.map((person, index) =>
       prisma.labourPaymentLine.create({
         data: {
           companyId,
           track,
           monthKey,
-          nameOfWork: String(nameOfWork || person.nameOfWork || "").trim(),
+          nameOfWork: work,
           departmentName: String(departmentName || person.departmentName || "").trim(),
           location: String(location || person.location || "").trim(),
           remarks: String(remarks || "").trim(),
@@ -172,13 +220,11 @@ export async function syncLabourPaymentsFromAttendance({
     ),
   );
 
-  const refreshed = await listLabourPayments({ companyId, track, monthKey, nameOfWork });
+  const refreshed = await listLabourPayments({ companyId, track, monthKey, nameOfWork: work });
   return {
     monthKey,
     ...range,
-    lines: refreshed.lines.length
-      ? refreshed.lines
-      : withRunningTotals([...existing.lines, ...created.map(mapLine)]),
+    lines: refreshed.lines,
     attendancePeople,
   };
 }

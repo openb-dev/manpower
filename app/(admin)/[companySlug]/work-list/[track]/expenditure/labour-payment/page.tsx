@@ -195,10 +195,12 @@ export default function LabourPaymentPage() {
 
   function loadBook() {
     setLoading(true);
+    // Only sync names from attendance when a Name Of Work is selected — otherwise
+    // every construction attendance person was dumped into one payment sheet.
+    const workSelected = Boolean(nameOfWork.trim());
     Promise.all([
-      // Always pull missing people from Labour Attendance (name + designation prefilled)
       loadLabourPaymentBook(companySlug, monthKey, track, nameOfWork || undefined, {
-        syncFromAttendance: true,
+        syncFromAttendance: workSelected,
         departmentName: department,
         location,
         companyAddress,
@@ -215,7 +217,11 @@ export default function LabourPaymentPage() {
         setSites(crm?.sites || []);
         setAttendancePeople(book.attendancePeople || []);
         const mapped = mapServerLines(book.lines || [], book.from || "", book.to || "");
-        setLines(mapped.length ? mapped : [newEmptyLine(1, book.from || "", book.to || "")]);
+        if (!workSelected) {
+          setLines([newEmptyLine(1, book.from || "", book.to || "")]);
+        } else {
+          setLines(mapped.length ? mapped : [newEmptyLine(1, book.from || "", book.to || "")]);
+        }
         setError("");
       })
       .catch((err: any) => {
@@ -486,7 +492,8 @@ export default function LabourPaymentPage() {
           <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
           <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
           <p className="text-xs text-slate-500 mt-1">
-            Name and designation come from Labour Attendance — pick a person to fill the row.
+            Select Name Of Work first. Then names and designations fill only from that work&apos;s
+            Labour Attendance — not from other sites or works.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -656,9 +663,12 @@ export default function LabourPaymentPage() {
                       options={personOptions}
                       placeholder="Select from attendance"
                       onChange={(value) => applyAttendancePerson(line.rowKey, value)}
-                      emptyHint="No attendance names yet — add people in Labour Attendance."
-                      allowCustom
-                      customPlaceholder="Type name"
+                      emptyHint={
+                        nameOfWork.trim()
+                          ? "No attendance names for this work — add them in Labour Attendance."
+                          : "Select Name Of Work first to load attendance names."
+                      }
+                      allowCustom={false}
                       buttonClassName="!py-1 !text-[11px] !rounded-md !border-0 !bg-transparent hover:!bg-emerald-50"
                     />
                   </td>

@@ -942,6 +942,9 @@ export default function CrmPage() {
 
       setShowModal(false);
       loadCrmData();
+      if (trackContractType && contractType !== trackContractType) {
+        alert(`Saved under ${workKindLabel(contractType)}. Open that Work List to see it.`);
+      }
     } catch (err: any) {
       alert(friendlyPublicError(err.message || "This work register entry could not be saved."));
     } finally {
@@ -1336,7 +1339,7 @@ export default function CrmPage() {
               <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
               <span>Full Work Register & Ledger</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 font-mono font-bold">
-                {contracts.length}
+                {filteredContracts.length}
               </span>
             </button>
 
@@ -1351,7 +1354,7 @@ export default function CrmPage() {
               <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
               <span>Pre-Contract: EMD Register</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 font-mono font-bold">
-                {contracts.filter((c) => c.emdAmount || c.tenderNo).length}
+                {emdRows.length}
               </span>
             </button>
 
@@ -1366,7 +1369,7 @@ export default function CrmPage() {
               <Shield className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
               <span>Post-Award: PG Register</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-purple-50 text-purple-700 font-mono font-bold">
-                {contracts.filter((c) => c.pgAmount || c.pgInstrumentNo).length}
+                {pgRows.length}
               </span>
             </button>
           </div>
@@ -1536,6 +1539,7 @@ export default function CrmPage() {
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Registered Reference</th>
                         <th className="border border-slate-300 p-1 text-center align-middle">Department/ Division</th>
                         <th className="border border-slate-300 p-1 text-center align-middle min-w-[200px]">Name of work</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Kind</th>
                         <th className="border border-slate-300 p-1 text-center align-middle">Agmt./W.O. No.</th>
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Awarded Date</th>
                         <th className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
@@ -1552,7 +1556,7 @@ export default function CrmPage() {
                           <React.Fragment key={c.id}>
                             {showGroup ? (
                               <tr className="bg-indigo-50">
-                                <td colSpan={10} className="border border-slate-300 p-1.5 font-black text-slate-900">
+                                <td colSpan={11} className="border border-slate-300 p-1.5 font-black text-slate-900">
                                   {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
                                 </td>
                               </tr>
@@ -1570,6 +1574,9 @@ export default function CrmPage() {
                               <td className="border border-slate-300 p-1 font-mono">{c.regRef || "—"}</td>
                               <td className="border border-slate-300 p-1">{c.departmentName || "—"}</td>
                               <td className="border border-slate-300 p-1 min-w-[200px]">{c.workName || "—"}</td>
+                              <td className="border border-slate-300 p-1 whitespace-nowrap font-bold text-slate-700">
+                                {workKindLabel(c.contractType)}
+                              </td>
                               <td className="border border-slate-300 p-1 font-mono">{c.agreementNo || "—"}</td>
                               <td className="border border-slate-300 p-1 whitespace-nowrap">
                                 {c.awardedDate ? formatDateDmy(c.awardedDate) : "—"}
@@ -2116,13 +2123,15 @@ export default function CrmPage() {
                     <select
                       value={contractType}
                       onChange={(e) => setContractType(e.target.value)}
-                      disabled={Boolean(trackContractType)}
-                      className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-50"
+                      className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                     >
                       <option value="A">A · Manpower</option>
                       <option value="B">B · Construction</option>
                       <option value="C">C · Supply</option>
                     </select>
+                    <span className="mt-1 block text-[10px] font-medium text-slate-500">
+                      Changing kind moves this work to that Work List (Manpower / Construction / Supply).
+                    </span>
                   </label>
                   <RegisterField label="Client name" value={clientName} onChange={setClientName} placeholder="e.g. K. Das & Co." />
                   <label className="block text-xs font-bold text-slate-700">

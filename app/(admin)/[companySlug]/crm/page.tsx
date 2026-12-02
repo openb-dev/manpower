@@ -407,6 +407,8 @@ export default function CrmPage() {
   const [typeFilter, setTypeFilter] = useState(trackContractType || "ALL");
   const [siteFilter, setSiteFilter] = useState("");
   const [workNameFilter, setWorkNameFilter] = useState("");
+  /** Summary = through Tender Amount (client default). Full = complete office sheet. */
+  const [registerViewMode, setRegisterViewMode] = useState<"summary" | "full">("summary");
 
   useEffect(() => {
     setTypeFilter(trackContractType || "ALL");
@@ -1470,7 +1472,7 @@ export default function CrmPage() {
         </div>
       ) : (
         <>
-          {/* TAB 1: FULL WORK REGISTER TABLE */}
+          {/* TAB 1: WORK REGISTER — summary (through Tender Amount) or full office sheet */}
           {activeTab === "WORK_REGISTER" && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1479,104 +1481,84 @@ export default function CrmPage() {
                     Work Register ( {company?.legalName || company?.shortName || "M/s N.K. Enterprise"} )
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Same columns as the office Work Register. Tick rows, then download Excel or PDF.
+                    {registerViewMode === "summary"
+                      ? "Summary view through Tender Amount. Switch to Full sheet for EMD, PG, bills and the rest."
+                      : "Full office Work Register columns. Tick rows, then download Excel or PDF."}
                   </p>
                 </div>
-                {registerDownloadBar(
-                  workRows,
-                  (rows) => downloadWorkRegisterExcel({ companyName: companyLabel, rows }),
-                  (rows) => downloadWorkRegisterPdf({ companyName: companyLabel, rows }),
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setRegisterViewMode("summary")}
+                      className={`px-3 py-1.5 ${
+                        registerViewMode === "summary"
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Summary
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRegisterViewMode("full")}
+                      className={`px-3 py-1.5 ${
+                        registerViewMode === "full"
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Full sheet
+                    </button>
+                  </div>
+                  {registerDownloadBar(
+                    workRows,
+                    (rows) => downloadWorkRegisterExcel({ companyName: companyLabel, rows }),
+                    (rows) => downloadWorkRegisterPdf({ companyName: companyLabel, rows }),
+                  )}
+                </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="min-w-[3200px] w-full text-left text-[10px] text-slate-800 border-collapse">
-                  <thead className="bg-slate-100 text-slate-800 font-bold">
-                    <tr>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle w-8">
-                        <input
-                          type="checkbox"
-                          checked={allRowsSelected(workRows)}
-                          onChange={() => toggleAllRows(workRows)}
-                          aria-label={allRowsSelected(workRows) ? "Deselect all" : "Select all"}
-                        />
-                      </th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Sl. No.</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Registered Reference</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Department/ Division</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle min-w-[160px]">Name of work</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Agmt./W.O. No.</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Awarded Date</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Estimate Cost</th>
-                      <th colSpan={2} className="border border-slate-300 p-1 text-center">Earnest Money Deposit</th>
-                      <th colSpan={2} className="border border-slate-300 p-1 text-center">Performance Guarantee</th>
-                      <th colSpan={2} className="border border-slate-300 p-1 text-center">Date of Start</th>
-                      <th colSpan={2} className="border border-slate-300 p-1 text-center">Date Of Completion</th>
-                      <th colSpan={7} className="border border-slate-300 p-1 text-center">Bill Details</th>
-                      <th colSpan={9} className="border border-slate-300 p-1 text-center">Deduction of bill</th>
-                      <th colSpan={2} className="border border-slate-300 p-1 text-center">Payment recerived details</th>
-                      <th colSpan={5} className="border border-slate-300 p-1 text-center">Reimbursement Details</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Other</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Remarks</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Open</th>
-                    </tr>
-                    <tr>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Amount</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Date</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Amount</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Date</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Agmt.</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Actual</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Agmt.</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Actual</th>
-                      <th className="border border-slate-300 p-1 text-center">Running Account Bill (R.A. Bill) No.</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">M.B. No.</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bill No.</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bill Date</th>
-                      <th className="border border-slate-300 p-1 text-center">Gross / Bill Amount</th>
-                      <th className="border border-slate-300 p-1 text-center">Taxable Amount (Without GST)</th>
-                      <th className="border border-slate-300 p-1 text-center">Total GST Amount of Bill</th>
-                      <th className="border border-slate-300 p-1 text-center">Security Deposit (S.D.)</th>
-                      <th className="border border-slate-300 p-1 text-center">Income Tax @ 1% or 2% (TDS IT)</th>
-                      <th className="border border-slate-300 p-1 text-center">GST @2% (TDS GST)</th>
-                      <th className="border border-slate-300 p-1 text-center">Labour welfare Cess</th>
-                      <th className="border border-slate-300 p-1 text-center">Education Cess</th>
-                      <th className="border border-slate-300 p-1 text-center">Water Charge</th>
-                      <th className="border border-slate-300 p-1 text-center">Withheld Amount</th>
-                      <th className="border border-slate-300 p-1 text-center">withheld reason</th>
-                      <th className="border border-slate-300 p-1 text-center">Net Amount</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Voucher No.</th>
-                      <th className="border border-slate-300 p-1 text-center">Date</th>
-                      <th className="border border-slate-300 p-1 text-center">EPFO</th>
-                      <th className="border border-slate-300 p-1 text-center">ESIC</th>
-                      <th className="border border-slate-300 p-1 text-center">Amount</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Date of payment</th>
-                      <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bank Recived Date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {workRows.map((c, index) => {
-                      const filled = workPaymentLines(c).filter(paymentLineHasValue);
-                      const lines = filled.length ? filled : [emptyWorkPayment("")];
-                      const prev = workRows[index - 1];
-                      const showGroup =
-                        !prev || prev.clientName !== c.clientName || prev.workLocation !== c.workLocation;
-                      return (
-                        <React.Fragment key={c.id}>
-                          {showGroup ? (
-                            <tr className="bg-indigo-50">
-                              <td colSpan={44} className="border border-slate-300 p-1.5 font-black text-slate-900">
-                                {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
-                              </td>
-                            </tr>
-                          ) : null}
-                          {lines.map((line, lineIndex) => (
-                        <tr key={`${c.id}-${lineIndex}`} className="hover:bg-indigo-50/40">
-                          {lineIndex === 0 && (
-                            <>
-                              <td className="border border-slate-300 p-1 text-center align-top" rowSpan={lines.length}>
+              {registerViewMode === "summary" ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-[1100px] w-full text-left text-[10px] text-slate-800 border-collapse">
+                    <thead className="bg-slate-100 text-slate-800 font-bold">
+                      <tr>
+                        <th className="border border-slate-300 p-1 text-center align-middle w-8">
+                          <input
+                            type="checkbox"
+                            checked={allRowsSelected(workRows)}
+                            onChange={() => toggleAllRows(workRows)}
+                            aria-label={allRowsSelected(workRows) ? "Deselect all" : "Select all"}
+                          />
+                        </th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Sl. No.</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Registered Reference</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle">Department/ Division</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle min-w-[200px]">Name of work</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle">Agmt./W.O. No.</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Awarded Date</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle">Open</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {workRows.map((c, index) => {
+                        const prev = workRows[index - 1];
+                        const showGroup =
+                          !prev || prev.clientName !== c.clientName || prev.workLocation !== c.workLocation;
+                        return (
+                          <React.Fragment key={c.id}>
+                            {showGroup ? (
+                              <tr className="bg-indigo-50">
+                                <td colSpan={10} className="border border-slate-300 p-1.5 font-black text-slate-900">
+                                  {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
+                                </td>
+                              </tr>
+                            ) : null}
+                            <tr className="hover:bg-indigo-50/40">
+                              <td className="border border-slate-300 p-1 text-center">
                                 <input
                                   type="checkbox"
                                   checked={selectedIds.includes(c.id)}
@@ -1584,76 +1566,224 @@ export default function CrmPage() {
                                   aria-label={`Select ${c.workName || "work"}`}
                                 />
                               </td>
-                              <td className="border border-slate-300 p-1 text-center font-mono align-top" rowSpan={lines.length}>{index + 1}</td>
-                              <td className="border border-slate-300 p-1 font-mono align-top" rowSpan={lines.length}>{c.regRef || "—"}</td>
-                              <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.departmentName || "—"}</td>
-                              <td className="border border-slate-300 p-1 min-w-[160px] align-top" rowSpan={lines.length}>{c.workName || "—"}</td>
-                              <td className="border border-slate-300 p-1 font-mono align-top" rowSpan={lines.length}>{c.agreementNo || "—"}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.awardedDate ? formatDateDmy(c.awardedDate) : "—"}</td>
-                              <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.workingDays || "—"}</td>
-                              <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.tenderAmount)}</td>
-                              <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.estimateCost)}</td>
-                              <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.emdAmount)}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.emdDate ? formatDateDmy(c.emdDate) : "—"}</td>
-                              <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.pgAmount)}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.pgDate ? formatDateDmy(c.pgDate) : "—"}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.startAgreement ? formatDateDmy(c.startAgreement) : "—"}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.startActual ? formatDateDmy(c.startActual) : "—"}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.completionAgreement ? formatDateDmy(c.completionAgreement) : "—"}</td>
-                              <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.completionActual ? formatDateDmy(c.completionActual) : "—"}</td>
-                            </>
-                          )}
-                          <td className="border border-slate-300 p-1">{line.raBillNo || "—"}</td>
-                          <td className="border border-slate-300 p-1 font-mono">{line.mbNo || "—"}</td>
-                          <td className="border border-slate-300 p-1 font-mono">{line.billNumber || "—"}</td>
-                          <td className="border border-slate-300 p-1 whitespace-nowrap">{line.billDate ? formatDateDmy(line.billDate) : "—"}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.grossAmount)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.taxableAmount)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.gstAmountOfBill)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.sdAmount)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.itAmount)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.gstAmount)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.labourCess)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.eduCess)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.waterCharge)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.withheldAmount)}</td>
-                          <td className="border border-slate-300 p-1">{line.withheldReason || "—"}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.netAmount)}</td>
-                          <td className="border border-slate-300 p-1 font-mono">{line.voucherNo || "—"}</td>
-                          <td className="border border-slate-300 p-1 whitespace-nowrap">{line.voucherDate ? formatDateDmy(line.voucherDate) : "—"}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.epfo)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.esic)}</td>
-                          <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.reimburseAmount)}</td>
-                          <td className="border border-slate-300 p-1 whitespace-nowrap">{line.dateOfPayment ? formatDateDmy(line.dateOfPayment) : "—"}</td>
-                          <td className="border border-slate-300 p-1 whitespace-nowrap">{line.bankReceivedDate ? formatDateDmy(line.bankReceivedDate) : "—"}</td>
-                          {lineIndex === 0 && (
-                            <>
-                              <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.otherDetails || "—"}</td>
-                              <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.remarks || "—"}</td>
-                              <td className="border border-slate-300 p-1 text-center whitespace-nowrap align-top" rowSpan={lines.length}>
+                              <td className="border border-slate-300 p-1 text-center font-mono">{index + 1}</td>
+                              <td className="border border-slate-300 p-1 font-mono">{c.regRef || "—"}</td>
+                              <td className="border border-slate-300 p-1">{c.departmentName || "—"}</td>
+                              <td className="border border-slate-300 p-1 min-w-[200px]">{c.workName || "—"}</td>
+                              <td className="border border-slate-300 p-1 font-mono">{c.agreementNo || "—"}</td>
+                              <td className="border border-slate-300 p-1 whitespace-nowrap">
+                                {c.awardedDate ? formatDateDmy(c.awardedDate) : "—"}
+                              </td>
+                              <td className="border border-slate-300 p-1">{c.workingDays || "—"}</td>
+                              <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(c.tenderAmount)}</td>
+                              <td className="border border-slate-300 p-1 text-center whitespace-nowrap">
                                 <button
+                                  type="button"
+                                  onClick={() => setViewingContract(c)}
+                                  title="View official register sheet"
+                                  className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[11px] transition"
+                                >
+                                  Open
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => openEditModal(c)}
-                                  className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-[11px] transition"
+                                  className="ml-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-[11px] transition"
                                 >
                                   Edit
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => handleDeleteContract(c.id)}
                                   className="ml-1 px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded text-[11px] transition"
                                 >
                                   Delete
                                 </button>
                               </td>
-                            </>
-                          )}
-                        </tr>
-                          ))}
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </tr>
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-[3200px] w-full text-left text-[10px] text-slate-800 border-collapse">
+                    <thead className="bg-slate-100 text-slate-800 font-bold">
+                      <tr>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle w-8">
+                          <input
+                            type="checkbox"
+                            checked={allRowsSelected(workRows)}
+                            onChange={() => toggleAllRows(workRows)}
+                            aria-label={allRowsSelected(workRows) ? "Deselect all" : "Select all"}
+                          />
+                        </th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Sl. No.</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Registered Reference</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Department/ Division</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle min-w-[160px]">Name of work</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Agmt./W.O. No.</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Awarded Date</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Estimate Cost</th>
+                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Earnest Money Deposit</th>
+                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Performance Guarantee</th>
+                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Date of Start</th>
+                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Date Of Completion</th>
+                        <th colSpan={7} className="border border-slate-300 p-1 text-center">Bill Details</th>
+                        <th colSpan={9} className="border border-slate-300 p-1 text-center">Deduction of bill</th>
+                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Payment recerived details</th>
+                        <th colSpan={5} className="border border-slate-300 p-1 text-center">Reimbursement Details</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Other</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Remarks</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Open</th>
+                      </tr>
+                      <tr>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Amount</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Date</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Amount</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Date</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Agmt.</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Actual</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Agmt.</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Actual</th>
+                        <th className="border border-slate-300 p-1 text-center">Running Account Bill (R.A. Bill) No.</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">M.B. No.</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bill No.</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bill Date</th>
+                        <th className="border border-slate-300 p-1 text-center">Gross / Bill Amount</th>
+                        <th className="border border-slate-300 p-1 text-center">Taxable Amount (Without GST)</th>
+                        <th className="border border-slate-300 p-1 text-center">Total GST Amount of Bill</th>
+                        <th className="border border-slate-300 p-1 text-center">Security Deposit (S.D.)</th>
+                        <th className="border border-slate-300 p-1 text-center">Income Tax @ 1% or 2% (TDS IT)</th>
+                        <th className="border border-slate-300 p-1 text-center">GST @2% (TDS GST)</th>
+                        <th className="border border-slate-300 p-1 text-center">Labour welfare Cess</th>
+                        <th className="border border-slate-300 p-1 text-center">Education Cess</th>
+                        <th className="border border-slate-300 p-1 text-center">Water Charge</th>
+                        <th className="border border-slate-300 p-1 text-center">Withheld Amount</th>
+                        <th className="border border-slate-300 p-1 text-center">withheld reason</th>
+                        <th className="border border-slate-300 p-1 text-center">Net Amount</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Voucher No.</th>
+                        <th className="border border-slate-300 p-1 text-center">Date</th>
+                        <th className="border border-slate-300 p-1 text-center">EPFO</th>
+                        <th className="border border-slate-300 p-1 text-center">ESIC</th>
+                        <th className="border border-slate-300 p-1 text-center">Amount</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Date of payment</th>
+                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">Bank Recived Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {workRows.map((c, index) => {
+                        const filled = workPaymentLines(c).filter(paymentLineHasValue);
+                        const lines = filled.length ? filled : [emptyWorkPayment("")];
+                        const prev = workRows[index - 1];
+                        const showGroup =
+                          !prev || prev.clientName !== c.clientName || prev.workLocation !== c.workLocation;
+                        return (
+                          <React.Fragment key={c.id}>
+                            {showGroup ? (
+                              <tr className="bg-indigo-50">
+                                <td colSpan={44} className="border border-slate-300 p-1.5 font-black text-slate-900">
+                                  {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
+                                </td>
+                              </tr>
+                            ) : null}
+                            {lines.map((line, lineIndex) => (
+                              <tr key={`${c.id}-${lineIndex}`} className="hover:bg-indigo-50/40">
+                                {lineIndex === 0 && (
+                                  <>
+                                    <td className="border border-slate-300 p-1 text-center align-top" rowSpan={lines.length}>
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedIds.includes(c.id)}
+                                        onChange={() => toggleRow(c.id)}
+                                        aria-label={`Select ${c.workName || "work"}`}
+                                      />
+                                    </td>
+                                    <td className="border border-slate-300 p-1 text-center font-mono align-top" rowSpan={lines.length}>{index + 1}</td>
+                                    <td className="border border-slate-300 p-1 font-mono align-top" rowSpan={lines.length}>{c.regRef || "—"}</td>
+                                    <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.departmentName || "—"}</td>
+                                    <td className="border border-slate-300 p-1 min-w-[160px] align-top" rowSpan={lines.length}>{c.workName || "—"}</td>
+                                    <td className="border border-slate-300 p-1 font-mono align-top" rowSpan={lines.length}>{c.agreementNo || "—"}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.awardedDate ? formatDateDmy(c.awardedDate) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.workingDays || "—"}</td>
+                                    <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.tenderAmount)}</td>
+                                    <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.estimateCost)}</td>
+                                    <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.emdAmount)}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.emdDate ? formatDateDmy(c.emdDate) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.pgAmount)}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.pgDate ? formatDateDmy(c.pgDate) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.startAgreement ? formatDateDmy(c.startAgreement) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.startActual ? formatDateDmy(c.startActual) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.completionAgreement ? formatDateDmy(c.completionAgreement) : "—"}</td>
+                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.completionActual ? formatDateDmy(c.completionActual) : "—"}</td>
+                                  </>
+                                )}
+                                <td className="border border-slate-300 p-1">{line.raBillNo || "—"}</td>
+                                <td className="border border-slate-300 p-1 font-mono">{line.mbNo || "—"}</td>
+                                <td className="border border-slate-300 p-1 font-mono">{line.billNumber || "—"}</td>
+                                <td className="border border-slate-300 p-1 whitespace-nowrap">{line.billDate ? formatDateDmy(line.billDate) : "—"}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.grossAmount)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.taxableAmount)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.gstAmountOfBill)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.sdAmount)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.itAmount)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.gstAmount)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.labourCess)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.eduCess)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.waterCharge)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.withheldAmount)}</td>
+                                <td className="border border-slate-300 p-1">{line.withheldReason || "—"}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.netAmount)}</td>
+                                <td className="border border-slate-300 p-1 font-mono">{line.voucherNo || "—"}</td>
+                                <td className="border border-slate-300 p-1 whitespace-nowrap">{line.voucherDate ? formatDateDmy(line.voucherDate) : "—"}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.epfo)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.esic)}</td>
+                                <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(line.reimburseAmount)}</td>
+                                <td className="border border-slate-300 p-1 whitespace-nowrap">{line.dateOfPayment ? formatDateDmy(line.dateOfPayment) : "—"}</td>
+                                <td className="border border-slate-300 p-1 whitespace-nowrap">{line.bankReceivedDate ? formatDateDmy(line.bankReceivedDate) : "—"}</td>
+                                {lineIndex === 0 && (
+                                  <>
+                                    <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.otherDetails || "—"}</td>
+                                    <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.remarks || "—"}</td>
+                                    <td className="border border-slate-300 p-1 text-center whitespace-nowrap align-top" rowSpan={lines.length}>
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingContract(c)}
+                                        title="View official register sheet"
+                                        className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[11px] transition"
+                                      >
+                                        Open
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(c)}
+                                        className="ml-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-[11px] transition"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteContract(c.id)}
+                                        className="ml-1 px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded text-[11px] transition"
+                                      >
+                                        Delete
+                                      </button>
+                                    </td>
+                                  </>
+                                )}
+                              </tr>
+                            ))}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 

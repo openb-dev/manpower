@@ -392,8 +392,8 @@ export default function LabourPaymentPage() {
           <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
           <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
           <p className="text-xs text-slate-500 mt-1">
-            Select Name Of Work first — name and designation rows then fill automatically from that
-            work&apos;s Labour Attendance (no name dropdown).
+            Choose Name Of Work — names and designations then fill from Labour Attendance for this
+            track (including attendance rows that had no work name set yet).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

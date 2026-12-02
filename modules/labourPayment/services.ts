@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { withRunningTotals } from "@/lib/labourPaymentMath";
-import { listLabourAttendance } from "@/modules/labourAttendance/services";
+import {
+  assignAttendanceNameOfWork,
+  listLabourAttendanceForPaymentSync,
+} from "@/modules/labourAttendance/services";
 
 export { withRunningTotals } from "@/lib/labourPaymentMath";
 
@@ -149,7 +152,16 @@ export async function syncLabourPaymentsFromAttendance({
   });
 
   const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork: work });
-  const attendance = await listLabourAttendance({ companyId, track, monthKey, nameOfWork: work });
+  // Also pick up payment rows still stamped with blank nameOfWork (older sync)
+  const blankNamed = await listLabourPayments({ companyId, track, monthKey, nameOfWork: "" });
+  const blankForMerge = blankNamed.lines.filter((line) => personKey(line.fullName));
+
+  const attendance = await listLabourAttendanceForPaymentSync({
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: work,
+  });
   const people = (attendance.rows || []).filter((r) => String(r.fullName || "").trim());
   const attendancePeople = people.map((person) => ({
     fullName: String(person.fullName || "").trim(),
@@ -162,8 +174,23 @@ export async function syncLabourPaymentsFromAttendance({
   }));
   const attendanceNames = new Set(attendancePeople.map((p) => personKey(p.fullName)));
 
+  // Move unpaid blank-nameOfWork payment rows for these attendance people onto this work
+  const blankToClaim = blankForMerge.filter(
+    (line) => attendanceNames.has(personKey(line.fullName)) && !lineHasPayment(line) && line.id,
+  );
+  if (blankToClaim.length) {
+    await prisma.labourPaymentLine.updateMany({
+      where: { id: { in: blankToClaim.map((line) => line.id) }, companyId, deletedAt: null },
+      data: { nameOfWork: work },
+    });
+  }
+
+  const afterClaim = blankToClaim.length
+    ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
+    : existing;
+
   // Drop unpaid rows that are no longer on this work's attendance sheet
-  const orphans = existing.lines.filter(
+  const orphans = afterClaim.lines.filter(
     (line) => line.id && !attendanceNames.has(personKey(line.fullName)) && !lineHasPayment(line),
   );
   if (orphans.length) {
@@ -173,14 +200,24 @@ export async function syncLabourPaymentsFromAttendance({
     });
   }
 
-  const kept = existing.lines.filter((line) => !orphans.some((o) => o.id === line.id));
+  const kept = afterClaim.lines.filter((line) => !orphans.some((o) => o.id === line.id));
   const already = new Set(kept.map((line) => personKey(line.fullName)).filter(Boolean));
   const missing = people.filter((person) => !already.has(personKey(person.fullName)));
 
+  // Lock blank attendance rows to this work so the next work sheet does not pull them again
+  await assignAttendanceNameOfWork({
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: work,
+    fullNames: people.map((p) => String(p.fullName || "")),
+  });
+
   if (!missing.length) {
-    const refreshed = orphans.length
-      ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
-      : { lines: kept };
+    const refreshed =
+      orphans.length || blankToClaim.length
+        ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
+        : { lines: kept };
     return {
       monthKey,
       ...range,

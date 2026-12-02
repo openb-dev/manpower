@@ -153,6 +153,83 @@ export async function listLabourAttendance({
   };
 }
 
+/**
+ * Attendance people for a payment sheet work:
+ * - same track + month
+ * - nameOfWork matches (case-insensitive), OR blank (not yet assigned to a work)
+ */
+export async function listLabourAttendanceForPaymentSync({
+  companyId,
+  track,
+  monthKey,
+  nameOfWork,
+}: {
+  companyId: string;
+  track: string;
+  monthKey: string;
+  nameOfWork: string;
+}) {
+  const work = String(nameOfWork || "").trim();
+  const workKey = work.toLowerCase();
+  const rows = await prisma.labourAttendanceRow.findMany({
+    where: { companyId, track, monthKey, deletedAt: null },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+
+  const matched = rows.filter((row) => {
+    const rowWork = String(row.nameOfWork || "").trim();
+    if (!rowWork) return true;
+    return rowWork.toLowerCase() === workKey;
+  });
+
+  return {
+    monthKey,
+    daysInMonth: daysInMonthKey(monthKey),
+    locked: false,
+    rows: matched.map(mapRow),
+  };
+}
+
+/** Stamp blank attendance nameOfWork when pulled into a payment work. */
+export async function assignAttendanceNameOfWork({
+  companyId,
+  track,
+  monthKey,
+  nameOfWork,
+  fullNames,
+}: {
+  companyId: string;
+  track: string;
+  monthKey: string;
+  nameOfWork: string;
+  fullNames: string[];
+}) {
+  const work = String(nameOfWork || "").trim();
+  if (!work || !fullNames.length) return;
+  const names = fullNames.map((n) => String(n || "").trim()).filter(Boolean);
+  if (!names.length) return;
+
+  const nameKeys = new Set(names.map((n) => n.toLowerCase()));
+  const rows = await prisma.labourAttendanceRow.findMany({
+    where: {
+      companyId,
+      track,
+      monthKey,
+      deletedAt: null,
+      nameOfWork: "",
+    },
+    select: { id: true, fullName: true },
+  });
+  const ids = rows
+    .filter((row) => nameKeys.has(String(row.fullName || "").trim().toLowerCase()))
+    .map((row) => row.id);
+  if (!ids.length) return;
+  await prisma.labourAttendanceRow.updateMany({
+    where: { id: { in: ids } },
+    data: { nameOfWork: work },
+  });
+}
+
 export async function saveLabourAttendanceMark({
   companyId,
   rowId,

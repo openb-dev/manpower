@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { useParams, notFound } from "next/navigation";
+import { useParams, useSearchParams, notFound } from "next/navigation";
 import {
   Banknote,
   BookUser,
@@ -14,6 +14,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import WorkListCard from "@/components/admin/WorkListCard";
+import { isFinancialYear, withFinancialYear } from "@/lib/financialYear";
 import {
   isWorkListTrack,
   workListExpenditureItems,
@@ -33,23 +34,29 @@ const ICONS = {
 
 export default function WorkListExpenditurePage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const companySlug = params?.companySlug as string;
   const trackParam = params?.track as string;
+  const fyParam = searchParams?.get("fy");
+  const fy = isFinancialYear(fyParam) ? fyParam : null;
 
   if (!isWorkListTrack(trackParam)) notFound();
   const track = trackParam as WorkListTrack;
-  const items = workListExpenditureItems(companySlug, track);
+  const items = workListExpenditureItems(companySlug, track, fy);
 
   return (
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
-          <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
-            Work List
+          <Link
+            href={withFinancialYear(`/${companySlug}/work-list`, fy)}
+            className="font-semibold text-blue-700 hover:underline"
+          >
+            Work Index
           </Link>
           <span>/</span>
           <Link
-            href={`/${companySlug}/work-list/${track}`}
+            href={withFinancialYear(`/${companySlug}/work-list/${track}`, fy)}
             className="font-semibold text-blue-700 hover:underline"
           >
             {workListTrackLabel(track)}

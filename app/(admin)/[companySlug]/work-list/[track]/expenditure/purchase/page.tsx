@@ -248,7 +248,7 @@ export default function ItemPurchasePage() {
       <div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
           <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
-            Work List
+            Work Index
           </Link>
           <span>/</span>
           <Link href={`/${companySlug}/work-list/${track}`} className="font-semibold text-blue-700 hover:underline">

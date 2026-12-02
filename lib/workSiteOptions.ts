@@ -4,7 +4,7 @@ import {
   type WorkListTrack,
 } from "@/lib/workList";
 
-/** Name of Work / site options — optionally limited to one Work List track. */
+/** Name of Work / site options — optionally limited to one Work Index track. */
 
 export type WorkSiteOption = {
   value: string;

@@ -943,7 +943,7 @@ export default function CrmPage() {
       setShowModal(false);
       loadCrmData();
       if (trackContractType && contractType !== trackContractType) {
-        alert(`Saved under ${workKindLabel(contractType)}. Open that Work List to see it.`);
+        alert(`Saved under ${workKindLabel(contractType)}. Open that Work Index to see it.`);
       }
     } catch (err: any) {
       alert(friendlyPublicError(err.message || "This work register entry could not be saved."));
@@ -978,7 +978,7 @@ export default function CrmPage() {
     [contracts, workTrack],
   );
 
-  // Filtered contracts — when opened from a Work List track, only that track's works
+  // Filtered contracts — when opened from a Work Index track, only that track's works
   const filteredContracts = useMemo(() => {
     const siteQ = siteFilter.trim().toLowerCase();
     const workQ = workNameFilter.trim().toLowerCase();
@@ -1004,7 +1004,7 @@ export default function CrmPage() {
       // Status
       const matchStatus = statusFilter === "ALL" || c.workStatus === statusFilter;
 
-      // Type (locked to track when opened from Work List)
+      // Type (locked to track when opened from Work Index)
       const effectiveType = trackContractType || typeFilter;
       const matchType = effectiveType === "ALL" || c.contractType === effectiveType;
 
@@ -1201,7 +1201,7 @@ export default function CrmPage() {
           {trackLabel ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
               <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
-                Work List
+                Work Index
               </Link>
               <span>/</span>
               <Link href={`/${companySlug}/work-list/${workTrack}`} className="font-semibold text-blue-700 hover:underline">
@@ -1216,7 +1216,7 @@ export default function CrmPage() {
               Work Register
             </span>
             <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-100">
-              Work List
+              Work Index
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 mt-2 tracking-tight">
@@ -1524,7 +1524,7 @@ export default function CrmPage() {
 
               {registerViewMode === "summary" ? (
                 <div className="overflow-x-auto">
-                  <table className="min-w-[1100px] w-full text-left text-[10px] text-slate-800 border-collapse">
+                  <table className="min-w-[1280px] w-full text-left text-[10px] text-slate-800 border-collapse">
                     <thead className="bg-slate-100 text-slate-800 font-bold">
                       <tr>
                         <th className="border border-slate-300 p-1 text-center align-middle w-8">
@@ -1543,6 +1543,8 @@ export default function CrmPage() {
                         <th className="border border-slate-300 p-1 text-center align-middle">Agmt./W.O. No.</th>
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Awarded Date</th>
                         <th className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Date of Start</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Date of Completion</th>
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
                         <th className="border border-slate-300 p-1 text-center align-middle">Open</th>
                       </tr>
@@ -1556,7 +1558,7 @@ export default function CrmPage() {
                           <React.Fragment key={c.id}>
                             {showGroup ? (
                               <tr className="bg-indigo-50">
-                                <td colSpan={11} className="border border-slate-300 p-1.5 font-black text-slate-900">
+                                <td colSpan={13} className="border border-slate-300 p-1.5 font-black text-slate-900">
                                   {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
                                 </td>
                               </tr>
@@ -1582,6 +1584,16 @@ export default function CrmPage() {
                                 {c.awardedDate ? formatDateDmy(c.awardedDate) : "—"}
                               </td>
                               <td className="border border-slate-300 p-1">{c.workingDays || "—"}</td>
+                              <td className="border border-slate-300 p-1 whitespace-nowrap">
+                                {c.startAgreement || c.startActual
+                                  ? formatDateDmy(c.startAgreement || c.startActual)
+                                  : "—"}
+                              </td>
+                              <td className="border border-slate-300 p-1 whitespace-nowrap">
+                                {c.completionAgreement || c.completionActual
+                                  ? formatDateDmy(c.completionAgreement || c.completionActual)
+                                  : "—"}
+                              </td>
                               <td className="border border-slate-300 p-1 text-right font-mono">{moneyCell(c.tenderAmount)}</td>
                               <td className="border border-slate-300 p-1 text-center whitespace-nowrap">
                                 <button
@@ -2130,7 +2142,7 @@ export default function CrmPage() {
                       <option value="C">C · Supply</option>
                     </select>
                     <span className="mt-1 block text-[10px] font-medium text-slate-500">
-                      Changing kind moves this work to that Work List (Manpower / Construction / Supply).
+                      Changing kind moves this work to that Work Index (Manpower / Construction / Supply).
                     </span>
                   </label>
                   <RegisterField label="Client name" value={clientName} onChange={setClientName} placeholder="e.g. K. Das & Co." />

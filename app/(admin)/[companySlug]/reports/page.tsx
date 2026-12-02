@@ -33,7 +33,7 @@ const TABS: { key: ReportKey; label: string }[] = [
   { key: "EMPLOYEES", label: "Employees" },
   { key: "EMD", label: "Tender money" },
   { key: "PG", label: "Bank guarantee" },
-  { key: "WORK", label: "Work list" },
+  { key: "WORK", label: "Work Index" },
   { key: "INVOICES", label: "Bills" },
   { key: "PROCUREMENT", label: "Purchases" },
   { key: "LEDGER", label: "Money in / out" },
@@ -356,7 +356,7 @@ export default function ReportsPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">All lists</h1>
           <p className="text-sm text-slate-500">
-            People, money, and work lists.
+            People, money, and the Work Index.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

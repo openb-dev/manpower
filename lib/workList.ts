@@ -1,8 +1,10 @@
+import { withFinancialYear, type FinancialYear } from "@/lib/financialYear";
+
 export const WORK_LIST_TRACKS = ["manpower", "construction", "supply"] as const;
 
 export type WorkListTrack = (typeof WORK_LIST_TRACKS)[number];
 
-/** CRM contractType codes for each Work List track */
+/** CRM contractType codes for each Work Index track */
 export const WORK_LIST_TRACK_CONTRACT_TYPE: Record<WorkListTrack, "A" | "B" | "C"> = {
   manpower: "A",
   construction: "B",
@@ -41,7 +43,11 @@ export function workListTrackNote(track: WorkListTrack) {
 }
 
 /** Main items after opening Manpower / Construction / Supply */
-export function workListTrackItems(companySlug: string, track: WorkListTrack) {
+export function workListTrackItems(
+  companySlug: string,
+  track: WorkListTrack,
+  fy?: FinancialYear | null,
+) {
   const base = `/${companySlug}/work-list/${track}`;
   const label = workListTrackLabel(track);
   return [
@@ -49,19 +55,19 @@ export function workListTrackItems(companySlug: string, track: WorkListTrack) {
       id: "register",
       label: "Work Register",
       note: `Show ${label} works with box system`,
-      href: `/${companySlug}/crm?track=${track}`,
+      href: withFinancialYear(`/${companySlug}/crm?track=${track}`, fy),
     },
     {
       id: "progress",
       label: "Work Progress Report",
       note: `Show ${label} works with box system`,
-      href: `/${companySlug}/progress?track=${track}`,
+      href: withFinancialYear(`/${companySlug}/progress?track=${track}`, fy),
     },
     {
       id: "expenditure",
       label: "Work Expenditure",
       note: `Show ${label} works with box system`,
-      href: `${base}/expenditure`,
+      href: withFinancialYear(`${base}/expenditure`, fy),
     },
   ] as const;
 }
@@ -71,7 +77,11 @@ export function workListTrackItems(companySlug: string, track: WorkListTrack) {
  * 1 Items Purchase · 2 Labour attendance · 3 Labour Payment · 4 individual ledger
  * 5 Office Administration · 6 individual payment received & expenses · 7 Total Expenditure
  */
-export function workListExpenditureItems(companySlug: string, track: WorkListTrack) {
+export function workListExpenditureItems(
+  companySlug: string,
+  track: WorkListTrack,
+  fy?: FinancialYear | null,
+) {
   const base = `/${companySlug}/work-list/${track}/expenditure`;
   const q = `track=${track}&from=work-list`;
   const label = workListTrackLabel(track);
@@ -80,43 +90,43 @@ export function workListExpenditureItems(companySlug: string, track: WorkListTra
       id: "purchase",
       label: "1. Items Purchase",
       note: `Item, qty, shop, bill — ${label} works only`,
-      href: `${base}/purchase`,
+      href: withFinancialYear(`${base}/purchase`, fy),
     },
     {
       id: "attendance",
       label: "2. Labour Attendance",
       note: `Attendance — ${label} works only`,
-      href: `${base}/attendance`,
+      href: withFinancialYear(`${base}/attendance`, fy),
     },
     {
       id: "labour-payment",
       label: "3. Labour Payment",
       note: `Billing & payments — ${label} works only`,
-      href: `${base}/labour-payment`,
+      href: withFinancialYear(`${base}/labour-payment`, fy),
     },
     {
       id: "individual-ledger",
       label: "4. Individual Ledger",
       note: `Person-wise ledger — ${label} works only`,
-      href: `${base}/individual-ledger`,
+      href: withFinancialYear(`${base}/individual-ledger`, fy),
     },
     {
       id: "office-admin",
       label: "5. Office Administration",
       note: "Office admin costs (Petty Cash related)",
-      href: `/${companySlug}/finance?${q}&focus=office`,
+      href: withFinancialYear(`/${companySlug}/finance?${q}&focus=office`, fy),
     },
     {
       id: "individual-payment",
       label: "6. Individual Payment",
       note: "Individual payment — received & expenses",
-      href: `/${companySlug}/finance?${q}&focus=individual`,
+      href: withFinancialYear(`/${companySlug}/finance?${q}&focus=individual`, fy),
     },
     {
       id: "total-expenditure",
       label: "7. Total Expenditure",
       note: "Combined expenditure / petty cash total",
-      href: `/${companySlug}/finance?${q}&focus=petty`,
+      href: withFinancialYear(`/${companySlug}/finance?${q}&focus=petty`, fy),
     },
   ] as const;
 }

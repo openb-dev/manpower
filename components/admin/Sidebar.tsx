@@ -64,7 +64,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
   ].filter((link) => canAccessModule(user.role, link.module));
 
   const businessLinks = [
-    { href: `/${slug}/work-list`, label: "Work List", icon: ListTree, module: "work-list" as OfficeModule },
+    { href: `/${slug}/work-list`, label: "Work Index", icon: ListTree, module: "work-list" as OfficeModule },
     { href: `/${slug}/clients`, label: "Clients Details", icon: Contact, module: "clients" as OfficeModule },
     { href: `/${slug}/accounts`, label: "Bills", icon: Receipt, module: "accounts" as OfficeModule },
     { href: `/${slug}/procurement`, label: "Purchases", icon: ShoppingBag, module: "procurement" as OfficeModule },

@@ -10,7 +10,7 @@ import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantForm
 import { moneyText } from "@/lib/purchaseGstr";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
 import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
-import { dutySiteOptions } from "@/lib/workSiteOptions";
+import { contractsForTrack, dutySiteOptions } from "@/lib/workSiteOptions";
 import { downloadItemPurchaseExcel } from "@/lib/downloadItemPurchaseExcel";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -101,7 +101,7 @@ function billKeyOf(row: { invoiceNo?: string; vendorName?: string; id?: string }
   return row.id ? `row:${row.id}` : NEW_BILL_KEY;
 }
 
-function newEmptyRow(common?: Partial<CommonFields>): PurchaseRow {
+function newEmptyRow(common?: Partial<CommonFields>, contractId = ""): PurchaseRow {
   return {
     rowKey: `pur-${crypto.randomUUID()}`,
     id: "",
@@ -113,7 +113,7 @@ function newEmptyRow(common?: Partial<CommonFields>): PurchaseRow {
     remarks: "",
     deliveryPlace: "",
     deliveryDate: "",
-    contractId: "",
+    contractId,
     ...emptyCommon(),
     ...pickCommon(common || {}),
   };
@@ -131,7 +131,6 @@ function mapServerRow(row: any): PurchaseRow {
     remarks: row.remarks || "",
     deliveryPlace: row.deliveryPlace || "",
     deliveryDate: formatDateDmy(row.deliveryDate, ""),
-    contractId: row.contractId || "",
     vendorName: row.vendorName || "",
     purchaseLocation: row.purchaseLocation || "",
     invoiceNo: row.invoiceNo || "",
@@ -142,6 +141,7 @@ function mapServerRow(row: any): PurchaseRow {
     deliveryCharge: row.deliveryCharge == null ? "" : String(row.deliveryCharge),
     cgstRate: row.cgstRate || "NIL",
     sgstRate: row.sgstRate || "NIL",
+    contractId: row.contractId || "",
   };
 }
 
@@ -219,6 +219,7 @@ export default function ItemPurchasePage() {
   const [allRows, setAllRows] = useState<PurchaseRow[]>([]);
   const [activeBillKey, setActiveBillKey] = useState<string>(NEW_BILL_KEY);
   const [rows, setRows] = useState<PurchaseRow[]>([newEmptyRow()]);
+  const [contracts, setContracts] = useState<any[]>([]);
   const [sites, setSites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -282,6 +283,7 @@ export default function ItemPurchasePage() {
       .then((data) => {
         const mapped = (data.purchases || []).map(mapServerRow);
         setAllRows(mapped);
+        setContracts(data.contracts || []);
         setSites(data.sites || []);
         setCompany(data.company || null);
         setError("");
@@ -300,6 +302,7 @@ export default function ItemPurchasePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companySlug, financialYear]);
 
+  const trackContracts = useMemo(() => contractsForTrack(contracts, track), [contracts, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
 
   const itemsTotal = useMemo(
@@ -633,6 +636,7 @@ export default function ItemPurchasePage() {
                   <th className="border border-slate-400 p-1.5 text-center min-w-[100px]">Delivery Charges</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">CGST %</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">SGST %</th>
+                  <th className="border border-slate-400 p-1.5 text-center min-w-[160px]">Link to project</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[120px]">Delivery Place</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[96px]">Delivery Date</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[110px]">Remarks</th>
@@ -813,6 +817,24 @@ export default function ItemPurchasePage() {
                           />
                         ) : null}
                       </td>
+                      <td className="border border-slate-400 p-0.5">
+                        <select
+                          value={row.contractId}
+                          onChange={(e) => {
+                            const contractId = e.target.value;
+                            patchLine(row.rowKey, { contractId });
+                            void persistRowData({ ...row, contractId }, common);
+                          }}
+                          className={`${cell} cursor-pointer`}
+                        >
+                          <option value="">General</option>
+                          {trackContracts.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.workName || c.clientName}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
 
                       <td className="border border-slate-400 p-0.5">
                         <ListPicker
@@ -866,35 +888,35 @@ export default function ItemPurchasePage() {
                     Items Total=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(itemsTotal)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={14} />
+                  <td className="border border-slate-400 p-1.5" colSpan={15} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     Delivery Charges=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(deliveryCharge)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={14} />
+                  <td className="border border-slate-400 p-1.5" colSpan={15} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     CGST ({common.cgstRate === "NIL" ? "Nil" : `${common.cgstRate}%`})=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(cgstAmt)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={14} />
+                  <td className="border border-slate-400 p-1.5" colSpan={15} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     SGST ({common.sgstRate === "NIL" ? "Nil" : `${common.sgstRate}%`})=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(sgstAmt)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={14} />
+                  <td className="border border-slate-400 p-1.5" colSpan={15} />
                 </tr>
                 <tr className="bg-amber-50 font-bold">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     Grand Total=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(grandTotal)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={14} />
+                  <td className="border border-slate-400 p-1.5" colSpan={15} />
                 </tr>
               </tbody>
             </table>

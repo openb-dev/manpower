@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { financialYearFromMonthKey, resolveFinancialYear } from "@/lib/financialYear";
 import { withRunningTotals } from "@/lib/labourPaymentMath";
 import {
   assignAttendanceNameOfWork,
@@ -58,11 +59,13 @@ export async function listLabourPayments({
   track,
   monthKey,
   nameOfWork,
+  financialYear,
 }: {
   companyId: string;
   track: string;
   monthKey: string;
   nameOfWork?: string;
+  financialYear?: string | null;
 }) {
   const where: {
     companyId: string;
@@ -70,9 +73,11 @@ export async function listLabourPayments({
     monthKey: string;
     deletedAt: null;
     nameOfWork?: string;
+    financialYear?: string;
   } = { companyId, track, monthKey, deletedAt: null };
   const work = String(nameOfWork || "").trim();
   if (work) where.nameOfWork = work;
+  if (financialYear) where.financialYear = financialYear;
 
   const rows = await prisma.labourPaymentLine.findMany({
     where,
@@ -103,6 +108,7 @@ export async function syncLabourPaymentsFromAttendance({
   location,
   companyAddress,
   remarks,
+  financialYear,
 }: {
   companyId: string;
   track: string;
@@ -112,14 +118,16 @@ export async function syncLabourPaymentsFromAttendance({
   location?: string;
   companyAddress?: string;
   remarks?: string;
+  financialYear?: string | null;
 }) {
   const range = monthRange(monthKey);
   const work = String(nameOfWork || "").trim();
+  const openFy = resolveFinancialYear(financialYear || financialYearFromMonthKey(monthKey));
 
   // Do not sync the whole track when Name Of Work is blank — that mixed every site's
   // attendance into one payment sheet (e.g. names that are not on the work you are viewing).
   if (!work) {
-    const existing = await listLabourPayments({ companyId, track, monthKey });
+    const existing = await listLabourPayments({ companyId, track, monthKey, financialYear: openFy });
     return {
       monthKey,
       ...range,
@@ -151,9 +159,21 @@ export async function syncLabourPaymentsFromAttendance({
     data: { deletedAt: new Date() },
   });
 
-  const existing = await listLabourPayments({ companyId, track, monthKey, nameOfWork: work });
+  const existing = await listLabourPayments({
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: work,
+    financialYear: openFy,
+  });
   // Also pick up payment rows still stamped with blank nameOfWork (older sync)
-  const blankNamed = await listLabourPayments({ companyId, track, monthKey, nameOfWork: "" });
+  const blankNamed = await listLabourPayments({
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: "",
+    financialYear: openFy,
+  });
   const blankForMerge = blankNamed.lines.filter((line) => personKey(line.fullName));
 
   const attendance = await listLabourAttendanceForPaymentSync({
@@ -186,7 +206,7 @@ export async function syncLabourPaymentsFromAttendance({
   }
 
   const afterClaim = blankToClaim.length
-    ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
+    ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work, financialYear: openFy })
     : existing;
 
   // Drop unpaid rows that are no longer on this work's attendance sheet
@@ -216,7 +236,13 @@ export async function syncLabourPaymentsFromAttendance({
   if (!missing.length) {
     const refreshed =
       orphans.length || blankToClaim.length
-        ? await listLabourPayments({ companyId, track, monthKey, nameOfWork: work })
+        ? await listLabourPayments({
+            companyId,
+            track,
+            monthKey,
+            nameOfWork: work,
+            financialYear: openFy,
+          })
         : { lines: kept };
     return {
       monthKey,
@@ -251,13 +277,20 @@ export async function syncLabourPaymentsFromAttendance({
           ratePerDay: new Prisma.Decimal(num(person.wagePerDay)),
           paymentDate: "",
           actualPayment: new Prisma.Decimal(0),
+          financialYear: openFy,
           sortOrder: startSort + index,
         },
       }),
     ),
   );
 
-  const refreshed = await listLabourPayments({ companyId, track, monthKey, nameOfWork: work });
+  const refreshed = await listLabourPayments({
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: work,
+    financialYear: openFy,
+  });
   return {
     monthKey,
     ...range,
@@ -288,6 +321,7 @@ export async function saveLabourPaymentLine({
   payingThrough,
   paymentMode,
   sortOrder,
+  financialYear,
 }: {
   companyId: string;
   id?: string | null;
@@ -310,6 +344,7 @@ export async function saveLabourPaymentLine({
   payingThrough?: string;
   paymentMode?: string;
   sortOrder?: number;
+  financialYear?: string | null;
 }) {
   const name = String(fullName || "").trim();
   if (!name) throw new Error("Enter the person name first.");
@@ -335,6 +370,7 @@ export async function saveLabourPaymentLine({
     paymentMode: String(paymentMode || "").trim(),
     sortOrder: Number(sortOrder || 0),
   };
+  const openFy = resolveFinancialYear(financialYear || financialYearFromMonthKey(monthKey));
 
   if (id) {
     const existing = await prisma.labourPaymentLine.findFirst({
@@ -352,6 +388,7 @@ export async function saveLabourPaymentLine({
     data: {
       companyId,
       ...data,
+      financialYear: openFy,
       personNo: data.personNo || count + 1,
       sortOrder: sortOrder ?? count,
     },

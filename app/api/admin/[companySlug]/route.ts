@@ -7,6 +7,7 @@ import { approveApplicantAndCreateEmployee, assignEmployeeSite, listEmployees, s
 import { bulkMarkAttendance, getMonthlyAttendanceSummary, lockMonthAttendance } from "@/modules/attendance/services";
 import { publicCatchMessage } from "@/lib/publicErrors";
 import { parseDateValue } from "@/lib/applicantFormFields";
+import { resolveFinancialYear } from "@/lib/financialYear";
 import {
   deleteWorkProgressReport,
   listWorkProgressReports,
@@ -368,6 +369,7 @@ export async function POST(
           reimburseDate: parseDateValue(body.reimburseDate),
           otherDetails: body.otherDetails || null,
           remarks: body.remarks || null,
+          financialYear: resolveFinancialYear(body.financialYear || body.fy),
         },
       });
       return NextResponse.json(contract);
@@ -516,6 +518,7 @@ export async function POST(
         raNotes: body.raNotes && typeof body.raNotes === "object" ? body.raNotes : {},
         items: Array.isArray(body.items) ? body.items : [],
         note: body.note || null,
+        financialYear: body.financialYear || body.fy || null,
       });
       return NextResponse.json(report);
     }
@@ -562,6 +565,18 @@ export async function POST(
         igst: body.igst === "" || body.igst == null ? null : Number(body.igst),
         cgst: body.cgst === "" || body.cgst == null ? null : Number(body.cgst),
         sgst: body.sgst === "" || body.sgst == null ? null : Number(body.sgst),
+        deliveryCharge:
+          body.deliveryCharge === "" || body.deliveryCharge == null ? null : Number(body.deliveryCharge),
+        cgstRate: body.cgstRate != null && body.cgstRate !== "" ? String(body.cgstRate) : null,
+        sgstRate: body.sgstRate != null && body.sgstRate !== "" ? String(body.sgstRate) : null,
+        deliveryCgstRate:
+          body.deliveryCgstRate != null && body.deliveryCgstRate !== ""
+            ? String(body.deliveryCgstRate)
+            : null,
+        deliverySgstRate:
+          body.deliverySgstRate != null && body.deliverySgstRate !== ""
+            ? String(body.deliverySgstRate)
+            : null,
         invoiceNo: body.invoiceNo || null,
         purchaseDate: body.purchaseDate ? new Date(body.purchaseDate) : new Date(),
         paymentThrough: ["ONLINE", "CASH", "UPI"].includes(paymentThrough) ? paymentThrough : null,
@@ -578,7 +593,11 @@ export async function POST(
         return NextResponse.json(purchase);
       }
       const purchase = await prisma.purchase.create({
-        data: { companyId: company.id, ...data },
+        data: {
+          companyId: company.id,
+          ...data,
+          financialYear: resolveFinancialYear(body.financialYear || body.fy),
+        },
       });
       return NextResponse.json(purchase);
     }

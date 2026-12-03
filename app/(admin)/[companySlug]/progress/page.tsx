@@ -7,6 +7,7 @@ import { loadCrmBook, loadProgressBook } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
 import { isWorkListTrack, workListTrackLabel } from "@/lib/workList";
+import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { downloadWorkProgressExcel } from "@/lib/downloadWorkProgressExcel";
 import { downloadWorkProgressPdf } from "@/lib/downloadWorkProgressPdf";
@@ -96,6 +97,8 @@ export default function WorkProgressPage() {
   const searchParams = useSearchParams();
   const companySlug = params?.companySlug as string;
   const workTrack = searchParams?.get("track");
+  const fyParam = searchParams?.get("fy");
+  const financialYear = isFinancialYear(fyParam) ? fyParam : null;
   const trackLabel = isWorkListTrack(workTrack) ? workListTrackLabel(workTrack) : null;
   const [company, setCompany] = useState<any>(null);
   const [contracts, setContracts] = useState<any[]>([]);
@@ -148,7 +151,10 @@ export default function WorkProgressPage() {
 
   function loadData() {
     setLoading(true);
-    Promise.all([loadProgressBook(companySlug), loadCrmBook(companySlug).catch(() => null)])
+    Promise.all([
+      loadProgressBook(companySlug, financialYear),
+      loadCrmBook(companySlug, financialYear).catch(() => null),
+    ])
       .then(([data, crm]) => {
         setCompany(data.company || null);
         setReports(data.reports || []);
@@ -165,7 +171,8 @@ export default function WorkProgressPage() {
 
   useEffect(() => {
     if (companySlug) loadData();
-  }, [companySlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companySlug, financialYear]);
 
   function rememberEditingId(id: string) {
     editingIdRef.current = id;
@@ -367,6 +374,7 @@ export default function WorkProgressPage() {
         body: JSON.stringify({
           action: currentId ? "UPDATE_PROGRESS_REPORT" : "CREATE_PROGRESS_REPORT",
           ...payload(currentId),
+          ...(currentId || !financialYear ? {} : { financialYear }),
         }),
       });
       const data = await readApiJson(res);
@@ -497,21 +505,34 @@ export default function WorkProgressPage() {
         <div>
           {trackLabel ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
-              <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
+              <Link
+                href={withFinancialYear(`/${companySlug}/work-list`, financialYear)}
+                className="font-semibold text-blue-700 hover:underline"
+              >
                 Work Index
               </Link>
               <span>/</span>
-              <Link href={`/${companySlug}/work-list/${workTrack}`} className="font-semibold text-blue-700 hover:underline">
+              <Link
+                href={withFinancialYear(`/${companySlug}/work-list/${workTrack}`, financialYear)}
+                className="font-semibold text-blue-700 hover:underline"
+              >
                 {trackLabel}
               </Link>
               <span>/</span>
               <span className="font-bold text-slate-700">Work Progress Report</span>
             </div>
           ) : null}
+          <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">
             <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             Work progress report
           </span>
+          {financialYear ? (
+            <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200">
+              {financialYearLabel(financialYear)}
+            </span>
+          ) : null}
+          </div>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">
             Work Details Report{trackLabel ? ` — ${trackLabel}` : ""}
           </h1>

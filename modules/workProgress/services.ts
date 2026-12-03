@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isFinancialYear, resolveFinancialYear } from "@/lib/financialYear";
 
 const REPORT_COLUMNS = Prisma.raw(`
   id, company_id, name_of_work, work_order_no, work_order_date, period,
@@ -7,7 +8,7 @@ const REPORT_COLUMNS = Prisma.raw(`
   stipulated_start, actual_start, stipulated_completion, actual_completion,
   work_status, agency_name, report_date, balance_date,
   less_percent, adjust_kind, sd_percent, it_percent, gst_percent, labour_cess_percent,
-  ra_bills, ra_notes, items, note, deleted_at, created_at, updated_at
+  ra_bills, ra_notes, items, note, financial_year, deleted_at, created_at, updated_at
 `);
 
 function jsonValue(value: unknown) {
@@ -54,20 +55,31 @@ function mapReport(row: any) {
     raNotes: parseJson(row.ra_notes),
     items: parseJson(row.items),
     note: row.note,
+    financialYear: row.financial_year || null,
     deletedAt: row.deleted_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export async function listWorkProgressReports(companyId: string) {
-  const rows = await prisma.$queryRaw<any[]>`
-    SELECT ${REPORT_COLUMNS}
-    FROM work_progress_reports
-    WHERE company_id = ${companyId}
-      AND deleted_at IS NULL
-    ORDER BY updated_at DESC
-  `;
+export async function listWorkProgressReports(companyId: string, financialYear?: string | null) {
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
+  const rows = fy
+    ? await prisma.$queryRaw<any[]>`
+        SELECT ${REPORT_COLUMNS}
+        FROM work_progress_reports
+        WHERE company_id = ${companyId}
+          AND deleted_at IS NULL
+          AND financial_year = ${fy}
+        ORDER BY updated_at DESC
+      `
+    : await prisma.$queryRaw<any[]>`
+        SELECT ${REPORT_COLUMNS}
+        FROM work_progress_reports
+        WHERE company_id = ${companyId}
+          AND deleted_at IS NULL
+        ORDER BY updated_at DESC
+      `;
   return rows.map(mapReport);
 }
 
@@ -111,6 +123,7 @@ export async function saveWorkProgressReport(
     raNotes?: unknown;
     items?: unknown;
     note?: string | null;
+    financialYear?: string | null;
   },
 ) {
   if (data.id) {
@@ -118,6 +131,7 @@ export async function saveWorkProgressReport(
     if (!existing) throw new Error("Report not found.");
   }
   const id = data.id || crypto.randomUUID();
+  const financialYear = resolveFinancialYear(data.financialYear);
   const rows = await prisma.$queryRaw<any[]>`
     INSERT INTO work_progress_reports (
       id, company_id, name_of_work, work_order_no, work_order_date, period,
@@ -125,7 +139,7 @@ export async function saveWorkProgressReport(
       stipulated_start, actual_start, stipulated_completion, actual_completion,
       work_status, agency_name, report_date, balance_date,
       less_percent, adjust_kind, sd_percent, it_percent, gst_percent, labour_cess_percent,
-      ra_bills, ra_notes, items, note, created_at, updated_at
+      ra_bills, ra_notes, items, note, financial_year, created_at, updated_at
     ) VALUES (
       ${id},
       ${companyId},
@@ -153,6 +167,7 @@ export async function saveWorkProgressReport(
       CAST(${jsonValue(data.raNotes ?? {})} AS JSONB),
       CAST(${jsonValue(data.items ?? [])} AS JSONB),
       ${data.note || null},
+      ${financialYear},
       NOW(),
       NOW()
     )

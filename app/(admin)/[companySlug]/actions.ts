@@ -183,16 +183,19 @@ export async function loadAccountsBook(companySlug: string) {
   });
 }
 
-export async function loadProcurementBook(companySlug: string) {
+export async function loadProcurementBook(companySlug: string, financialYear?: string | null) {
   const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
+  const fyWhere = fy ? { financialYear: fy } : {};
   const purchases = await prisma.purchase.findMany({
-    where: { companyId: company.id, deletedAt: null },
+    where: { companyId: company.id, deletedAt: null, ...fyWhere },
     include: { contract: true },
     orderBy: { purchaseDate: "desc" },
   });
   const [contracts, sites] = await Promise.all([
     prisma.contract.findMany({
-      where: { companyId: company.id, deletedAt: null },
+      where: { companyId: company.id, deletedAt: null, ...fyWhere },
       select: { id: true, clientName: true, workName: true, contractType: true },
     }),
     loadDutySites(company.id),
@@ -297,14 +300,18 @@ export async function loadLabourAttendanceBook(
   monthKey: string,
   track: string,
   nameOfWork?: string,
+  financialYear?: string | null,
 ) {
   const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
   const { listLabourAttendance } = await import("@/modules/labourAttendance/services");
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
   const data = await listLabourAttendance({
     companyId: company.id,
     track,
     monthKey,
     nameOfWork,
+    financialYear: fy,
   });
   return toClientJson({
     ...data,
@@ -328,6 +335,7 @@ export async function saveLabourAttendanceDay(
     day: number;
     mark: string | null;
     sortOrder?: number;
+    financialYear?: string | null;
   },
 ) {
   const { company } = await requireCompany(companySlug);
@@ -348,6 +356,7 @@ export async function saveLabourAttendanceDay(
       day: input.day,
       mark: input.mark,
       sortOrder: input.sortOrder,
+      financialYear: input.financialYear,
     }),
   );
 }
@@ -366,6 +375,7 @@ export async function saveLabourAttendancePerson(
     designation?: string;
     wagePerDay?: number | string | null;
     sortOrder?: number;
+    financialYear?: string | null;
   },
 ) {
   const { company } = await requireCompany(companySlug);
@@ -384,6 +394,7 @@ export async function saveLabourAttendancePerson(
       designation: input.designation,
       wagePerDay: input.wagePerDay,
       sortOrder: input.sortOrder,
+      financialYear: input.financialYear,
     }),
   );
 }
@@ -406,9 +417,12 @@ export async function loadLabourPaymentBook(
     location?: string;
     companyAddress?: string;
     remarks?: string;
+    financialYear?: string | null;
   },
 ) {
   const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const fy = isFinancialYear(opts?.financialYear) ? opts!.financialYear! : null;
   const { listLabourPayments, syncLabourPaymentsFromAttendance, DEFAULT_ADDRESS } = await import(
     "@/modules/labourPayment/services"
   );
@@ -422,6 +436,7 @@ export async function loadLabourPaymentBook(
       location: opts.location,
       companyAddress: opts.companyAddress,
       remarks: opts.remarks,
+      financialYear: fy,
     });
     return toClientJson({
       ...data,
@@ -435,6 +450,7 @@ export async function loadLabourPaymentBook(
     track,
     monthKey,
     nameOfWork,
+    financialYear: fy,
   });
   const { listLabourAttendance } = await import("@/modules/labourAttendance/services");
   const attendance = await listLabourAttendance({
@@ -442,6 +458,7 @@ export async function loadLabourPaymentBook(
     track,
     monthKey,
     nameOfWork,
+    financialYear: fy,
   });
   const attendancePeople = (attendance.rows || [])
     .filter((r) => String(r.fullName || "").trim())
@@ -485,6 +502,7 @@ export async function saveLabourPaymentLineAction(
     payingThrough?: string;
     paymentMode?: string;
     sortOrder?: number;
+    financialYear?: string | null;
   },
 ) {
   const { company } = await requireCompany(companySlug);
@@ -503,20 +521,28 @@ export async function removeLabourPaymentLine(companySlug: string, id: string) {
   return deleteLabourPaymentLine({ companyId: company.id, id });
 }
 
-export async function loadProgressBook(companySlug: string) {
+export async function loadProgressBook(companySlug: string, financialYear?: string | null) {
   const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
   const { listWorkProgressReports } = await import("@/modules/workProgress/services");
-  const reports = await listWorkProgressReports(company.id);
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
+  const reports = await listWorkProgressReports(company.id, fy);
   return toClientJson({
     company: { legalName: company.legalName, shortName: company.shortName, slug: company.slug },
     reports,
   });
 }
 
-export async function loadCrmBook(companySlug: string) {
+export async function loadCrmBook(companySlug: string, financialYear?: string | null) {
   const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
   const contracts = await prisma.contract.findMany({
-    where: { companyId: company.id, deletedAt: null },
+    where: {
+      companyId: company.id,
+      deletedAt: null,
+      ...(fy ? { financialYear: fy } : {}),
+    },
     include: { _count: { select: { invoices: true, purchases: true } } },
     orderBy: { createdAt: "desc" },
   });

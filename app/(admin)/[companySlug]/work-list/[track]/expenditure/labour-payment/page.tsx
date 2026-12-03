@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, notFound } from "next/navigation";
+import { useParams, useSearchParams, notFound } from "next/navigation";
 import { Banknote, Download, Eye, FileText, Plus, Trash2 } from "lucide-react";
 import {
   loadCrmBook,
@@ -12,6 +12,12 @@ import {
 } from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
 import { formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
+import {
+  financialYearLabel,
+  isFinancialYear,
+  monthKeysInFinancialYear,
+  withFinancialYear,
+} from "@/lib/financialYear";
 
 function normalizeDmy(value: string) {
   const raw = String(value || "").trim();
@@ -114,12 +120,21 @@ function recompute(lines: PaymentLine[]): PaymentLine[] {
 
 export default function LabourPaymentPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const companySlug = params?.companySlug as string;
   const trackParam = params?.track as string;
   if (!isWorkListTrack(trackParam)) notFound();
   const track = trackParam as WorkListTrack;
+  const fyParam = searchParams?.get("fy");
+  const financialYear = isFinancialYear(fyParam) ? fyParam : null;
+  const fyMonths = financialYear ? monthKeysInFinancialYear(financialYear) : null;
 
-  const [monthKey, setMonthKey] = useState(currentMonthKey);
+  const [monthKey, setMonthKey] = useState(() => {
+    const now = currentMonthKey();
+    if (!fyMonths) return now;
+    if (fyMonths.includes(now)) return now;
+    return fyMonths[0];
+  });
   const [nameOfWork, setNameOfWork] = useState("");
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
@@ -164,6 +179,11 @@ export default function LabourPaymentPage() {
     );
   }
 
+  useEffect(() => {
+    if (!fyMonths?.length) return;
+    if (!fyMonths.includes(monthKey)) setMonthKey(fyMonths[0]);
+  }, [financialYear]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function loadBook() {
     setLoading(true);
     // Only sync names from attendance when a Name Of Work is selected — otherwise
@@ -176,8 +196,9 @@ export default function LabourPaymentPage() {
         location,
         companyAddress,
         remarks: "",
+        financialYear,
       }),
-      loadCrmBook(companySlug).catch(() => null),
+      loadCrmBook(companySlug, financialYear).catch(() => null),
     ])
       .then(([book, crm]) => {
         if (book.companyName) setCompanyName(book.companyName);
@@ -262,6 +283,7 @@ export default function LabourPaymentPage() {
         actualPayment: line.actualPayment,
         payingThrough: line.payingThrough,
         paymentMode: line.paymentMode,
+        financialYear,
       });
       setLines((prev) =>
         recompute(
@@ -368,16 +390,22 @@ export default function LabourPaymentPage() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
-            <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
+            <Link
+              href={withFinancialYear(`/${companySlug}/work-list`, financialYear)}
+              className="font-semibold text-blue-700 hover:underline"
+            >
               Work Index
             </Link>
             <span>/</span>
-            <Link href={`/${companySlug}/work-list/${track}`} className="font-semibold text-blue-700 hover:underline">
+            <Link
+              href={withFinancialYear(`/${companySlug}/work-list/${track}`, financialYear)}
+              className="font-semibold text-blue-700 hover:underline"
+            >
               {workListTrackLabel(track)}
             </Link>
             <span>/</span>
             <Link
-              href={`/${companySlug}/work-list/${track}/expenditure`}
+              href={withFinancialYear(`/${companySlug}/work-list/${track}/expenditure`, financialYear)}
               className="font-semibold text-blue-700 hover:underline"
             >
               Work Expenditure
@@ -385,10 +413,17 @@ export default function LabourPaymentPage() {
             <span>/</span>
             <span className="font-bold text-slate-700">Labour Payment</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">
             <Banknote className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             Labour Payment
           </span>
+          {financialYear ? (
+            <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200">
+              {financialYearLabel(financialYear)}
+            </span>
+          ) : null}
+          </div>
           <h1 className="text-xl font-bold text-slate-900 mt-2">{companyName}</h1>
           <p className="text-xs text-slate-500 max-w-3xl">{companyAddress}</p>
           <p className="text-xs text-slate-500 mt-1">
@@ -444,6 +479,8 @@ export default function LabourPaymentPage() {
           <input
             type="month"
             value={monthKey}
+            min={fyMonths?.[0]}
+            max={fyMonths?.[fyMonths.length - 1]}
             onChange={(e) => setMonthKey(e.target.value)}
             className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           />

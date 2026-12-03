@@ -10,6 +10,7 @@ import {
   workListTrackContractType,
   workListTrackLabel,
 } from "@/lib/workList";
+import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import ListPicker from "@/components/admin/ListPicker";
@@ -390,6 +391,8 @@ export default function CrmPage() {
   const searchParams = useSearchParams();
   const companySlug = params?.companySlug as string;
   const workTrack = searchParams?.get("track");
+  const fyParam = searchParams?.get("fy");
+  const financialYear = isFinancialYear(fyParam) ? fyParam : null;
   const trackLabel = isWorkListTrack(workTrack) ? workListTrackLabel(workTrack) : null;
   const trackContractType = isWorkListTrack(workTrack) ? workListTrackContractType(workTrack) : null;
 
@@ -527,7 +530,7 @@ export default function CrmPage() {
 
   function loadCrmData() {
     setLoading(true);
-    loadCrmBook(companySlug)
+    loadCrmBook(companySlug, financialYear)
       .then((data) => {
         setContracts(data.contracts || []);
         setSites(data.sites || []);
@@ -544,7 +547,8 @@ export default function CrmPage() {
 
   useEffect(() => {
     loadCrmData();
-  }, [companySlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companySlug, financialYear]);
 
   // Recalculate live total deductions & net amount whenever individual deductions or gross amount change
   useEffect(() => {
@@ -928,6 +932,7 @@ export default function CrmPage() {
         reimburseDate: workPayments.filter((line) => line.dateOfPayment).at(-1)?.dateOfPayment || reimburseDate || null,
         otherDetails,
         remarks,
+        ...(editingId || !financialYear ? {} : { financialYear }),
       };
 
       const res = await fetch(`/api/admin/${companySlug}`, {
@@ -1200,11 +1205,17 @@ export default function CrmPage() {
         <div>
           {trackLabel ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
-              <Link href={`/${companySlug}/work-list`} className="font-semibold text-blue-700 hover:underline">
+              <Link
+                href={withFinancialYear(`/${companySlug}/work-list`, financialYear)}
+                className="font-semibold text-blue-700 hover:underline"
+              >
                 Work Index
               </Link>
               <span>/</span>
-              <Link href={`/${companySlug}/work-list/${workTrack}`} className="font-semibold text-blue-700 hover:underline">
+              <Link
+                href={withFinancialYear(`/${companySlug}/work-list/${workTrack}`, financialYear)}
+                className="font-semibold text-blue-700 hover:underline"
+              >
                 {trackLabel}
               </Link>
               <span>/</span>
@@ -1218,6 +1229,11 @@ export default function CrmPage() {
             <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-100">
               Work Index
             </span>
+            {financialYear ? (
+              <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200">
+                {financialYearLabel(financialYear)}
+              </span>
+            ) : null}
           </div>
           <h1 className="text-2xl font-black text-slate-900 mt-2 tracking-tight">
             Work Register{trackLabel ? ` — ${trackLabel}` : ""}

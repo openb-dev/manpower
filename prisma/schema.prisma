@@ -591,6 +591,7 @@ model Contract {
   reimburseDate         DateTime?     @map("reimburse_date") @db.Date
   otherDetails          String?       @map("other_details")
   remarks               String?
+  financialYear         String?       @map("financial_year") // e.g. 2025-26
 
   deletedAt             DateTime?     @map("deleted_at")
   createdAt             DateTime      @default(now()) @map("created_at")
@@ -602,6 +603,7 @@ model Contract {
   userProjectAssignments UserProjectAssignment[]
 
   @@index([companyId])
+  @@index([companyId, financialYear])
   @@map("contracts")
 }
 
@@ -668,6 +670,11 @@ model Purchase {
   igst              Decimal?      @db.Decimal(14, 2)
   cgst              Decimal?      @db.Decimal(14, 2)
   sgst              Decimal?      @db.Decimal(14, 2)
+  deliveryCharge    Decimal?      @map("delivery_charge") @db.Decimal(14, 2)
+  cgstRate          String?       @map("cgst_rate") // NIL | 5 | 12 | 18
+  sgstRate          String?       @map("sgst_rate")
+  deliveryCgstRate  String?       @map("delivery_cgst_rate")
+  deliverySgstRate  String?       @map("delivery_sgst_rate")
   invoiceNo         String?       @map("invoice_no") // Bill No
   purchaseDate      DateTime      @default(now()) @map("purchase_date") // Bill Date
   paymentThrough    String?       @map("payment_through") // ONLINE / CASH / UPI
@@ -675,6 +682,7 @@ model Purchase {
   deliveryPlace     String?       @map("delivery_place")
   deliveryDate      DateTime?     @map("delivery_date") @db.Date
   remarks           String?
+  financialYear     String?       @map("financial_year") // e.g. 2025-26
   deletedAt         DateTime?     @map("deleted_at")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
@@ -683,6 +691,7 @@ model Purchase {
   contract          Contract?     @relation(fields: [contractId], references: [id], onDelete: SetNull)
 
   @@index([companyId])
+  @@index([companyId, financialYear])
   @@map("purchases")
 }
 
@@ -732,6 +741,7 @@ model WorkProgressReport {
   raNotes                Json?     @map("ra_notes")
   items                  Json?
   note                   String?
+  financialYear          String?   @map("financial_year") // e.g. 2025-26
   deletedAt              DateTime? @map("deleted_at")
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")
@@ -739,6 +749,7 @@ model WorkProgressReport {
   company                Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
+  @@index([companyId, financialYear])
   @@map("work_progress_reports")
 }
 
@@ -758,6 +769,7 @@ model LabourAttendanceRow {
   dayJobs        Json      @default("{}") @map("day_jobs") // { "1": "Painting Work Room No-1", ... }
   marks          Json      @default("{}") // { "1": "P", "2": "A", ... }
   sortOrder      Int       @default(0) @map("sort_order")
+  financialYear  String?   @map("financial_year") // e.g. 2025-26
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
@@ -765,6 +777,7 @@ model LabourAttendanceRow {
   company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, track, monthKey])
+  @@index([companyId, financialYear])
   @@map("labour_attendance_rows")
 }
 
@@ -791,6 +804,7 @@ model LabourPaymentLine {
   payingThrough   String    @default("") @map("paying_through") // who made / paid this payment
   paymentMode     String    @default("") @map("payment_mode") // cash / UPI / bank etc.
   sortOrder       Int       @default(0) @map("sort_order")
+  financialYear   String?   @map("financial_year") // e.g. 2025-26
   deletedAt       DateTime? @map("deleted_at")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -798,6 +812,7 @@ model LabourPaymentLine {
   company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, track, monthKey])
+  @@index([companyId, financialYear])
   @@map("labour_payment_lines")
 }
 

@@ -10,27 +10,50 @@ function saveBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function money(n: number) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function rateLabel(value: string | undefined) {
+  if (!value || value === "NIL") return "Nil";
+  return `${value}%`;
+}
+
 export async function downloadItemPurchaseExcel({
   companyName,
   companyAddress,
   rows,
+  billSummary,
 }: {
   companyName: string;
   companyAddress?: string;
   rows: any[];
+  billSummary?: {
+    deliveryCharge: number;
+    itemCgst: number;
+    itemSgst: number;
+    deliveryCgst: number;
+    deliverySgst: number;
+    itemsTotal: number;
+    grandTotal: number;
+    cgstRate: string;
+    sgstRate: string;
+    deliveryCgstRate: string;
+    deliverySgstRate: string;
+  };
 }) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Items Purchase", {
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
   });
 
-  sheet.mergeCells("A1:T1");
+  sheet.mergeCells("A1:P1");
   sheet.getCell("A1").value = companyName;
   sheet.getCell("A1").font = { bold: true, size: 14, name: "Calibri" };
   sheet.getCell("A1").alignment = { horizontal: "center" };
 
   if (companyAddress) {
-    sheet.mergeCells("A2:T2");
+    sheet.mergeCells("A2:P2");
     sheet.getCell("A2").value = companyAddress;
     sheet.getCell("A2").font = { size: 9, name: "Calibri" };
     sheet.getCell("A2").alignment = { horizontal: "center", wrapText: true };
@@ -39,13 +62,9 @@ export async function downloadItemPurchaseExcel({
   const headers = [
     "SL No.",
     "Item / Description",
-    "HSN / SAC",
     "Quantity",
     "Unit",
     "Rate",
-    "Taxable Amount",
-    "CGST",
-    "SGST",
     "Amount",
     "Shop Name (Purchase From)",
     "Purchase Location",
@@ -70,39 +89,29 @@ export async function downloadItemPurchaseExcel({
       right: { style: "thin" },
     };
   });
-  headerRow.height = 30;
+  headerRow.height = 32;
 
-  let taxableTotal = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
   let amountTotal = 0;
-  rows.forEach((row, i) => {
-    const taxable = Number(row.taxableAmount ?? row.amount ?? 0);
-    const cgst = Number(row.cgst || 0);
-    const sgst = Number(row.sgst || 0);
+  rows.forEach((row) => {
     const amount = Number(row.amount || 0);
-    taxableTotal += taxable;
-    cgstTotal += cgst;
-    sgstTotal += sgst;
     amountTotal += amount;
+    const showCommon = row.showCommon !== false;
+    const slNo = row.slNo != null ? Number(row.slNo) : "";
+
     const r = sheet.addRow([
-      i + 1,
+      slNo,
       row.itemName || "",
-      row.hsn || "",
       row.quantity == null || row.quantity === "" ? "" : Number(row.quantity),
       row.unit || "",
       row.rate == null || row.rate === "" ? "" : Number(row.rate),
-      taxable,
-      cgst,
-      sgst,
       amount,
-      row.vendorName || "",
-      row.purchaseLocation || "",
-      row.invoiceNo || "",
-      formatDateDmy(row.purchaseDate, ""),
-      row.supplierGstin || "",
-      row.paymentThrough || "",
-      row.paymentMadeBy || "",
+      showCommon ? row.vendorName || "" : "",
+      showCommon ? row.purchaseLocation || "" : "",
+      showCommon ? row.invoiceNo || "" : "",
+      showCommon ? formatDateDmy(row.purchaseDate, "") : "",
+      showCommon ? row.supplierGstin || "" : "",
+      showCommon ? row.paymentThrough || "" : "",
+      showCommon ? row.paymentMadeBy || "" : "",
       row.deliveryPlace || "",
       formatDateDmy(row.deliveryDate, ""),
       row.remarks || "",
@@ -115,47 +124,38 @@ export async function downloadItemPurchaseExcel({
         bottom: { style: "thin" },
         right: { style: "thin" },
       };
-      if ([4, 6, 7, 8, 9, 10].includes(col)) {
+      if ([3, 5, 6].includes(col)) {
         cell.numFmt = "#,##0.00";
         cell.alignment = { horizontal: "right" };
       }
     });
   });
 
-  const totalRow = sheet.addRow([
-    "",
-    "",
-    "",
-    "",
-    "",
-    "Total=",
-    taxableTotal,
-    cgstTotal,
-    sgstTotal,
-    amountTotal,
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-  ]);
-  totalRow.eachCell((cell, col) => {
-    cell.font = { bold: true, size: 9, name: "Calibri" };
-    cell.border = {
-      top: { style: "thin" },
-      left: { style: "thin" },
-      bottom: { style: "thin" },
-      right: { style: "thin" },
-    };
-    if ([7, 8, 9, 10].includes(col)) cell.numFmt = "#,##0.00";
-  });
+  function addTotalRow(label: string, value: number, bold = false) {
+    const totalRow = sheet.addRow(["", "", "", "", label, money(value), "", "", "", "", "", "", "", "", "", ""]);
+    totalRow.eachCell((cell, col) => {
+      cell.font = { bold, size: 9, name: "Calibri" };
+      cell.border = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" },
+      };
+      if (col === 6) cell.numFmt = "#,##0.00";
+    });
+  }
 
-  [8, 28, 10, 10, 8, 10, 12, 10, 10, 12, 22, 16, 12, 12, 14, 16, 18, 14, 12, 18].forEach((w, i) => {
+  if (billSummary) {
+    addTotalRow("Items Total=", billSummary.itemsTotal);
+    addTotalRow("Delivery Charges=", billSummary.deliveryCharge);
+    addTotalRow(`CGST (${rateLabel(billSummary.cgstRate)})=`, billSummary.itemCgst);
+    addTotalRow(`SGST (${rateLabel(billSummary.sgstRate)})=`, billSummary.itemSgst);
+    addTotalRow("Grand Total=", billSummary.grandTotal, true);
+  } else {
+    addTotalRow("Total=", amountTotal, true);
+  }
+
+  [6, 28, 10, 8, 10, 12, 22, 16, 12, 12, 14, 16, 18, 14, 12, 18].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 

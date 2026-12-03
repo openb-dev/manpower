@@ -4,6 +4,7 @@ import {
   dayUnitsForAttendance,
   markToStatusAndUnits,
 } from "@/lib/attendanceMarks";
+import { financialYearFromMonthKey, resolveFinancialYear } from "@/lib/financialYear";
 
 export type LabourMarks = Record<string, string>;
 export type LabourDayJobs = Record<string, string>;
@@ -119,11 +120,13 @@ export async function listLabourAttendance({
   track,
   monthKey,
   nameOfWork,
+  financialYear,
 }: {
   companyId: string;
   track: string;
   monthKey: string;
   nameOfWork?: string;
+  financialYear?: string | null;
 }) {
   const where: {
     companyId: string;
@@ -131,6 +134,7 @@ export async function listLabourAttendance({
     monthKey: string;
     deletedAt: null;
     nameOfWork?: string;
+    financialYear?: string;
   } = {
     companyId,
     track,
@@ -139,6 +143,7 @@ export async function listLabourAttendance({
   };
   const work = String(nameOfWork || "").trim();
   if (work) where.nameOfWork = work;
+  if (financialYear) where.financialYear = financialYear;
 
   const rows = await prisma.labourAttendanceRow.findMany({
     where,
@@ -245,6 +250,7 @@ export async function saveLabourAttendanceMark({
   day,
   mark,
   sortOrder,
+  financialYear,
 }: {
   companyId: string;
   rowId?: string | null;
@@ -261,6 +267,7 @@ export async function saveLabourAttendanceMark({
   day: number;
   mark: string | null;
   sortOrder?: number;
+  financialYear?: string | null;
 }) {
   const name = String(fullName || "").trim();
   if (!name) throw new Error("Enter the employee name first.");
@@ -290,6 +297,7 @@ export async function saveLabourAttendanceMark({
       return wage == null ? null : new Prisma.Decimal(wage);
     })(),
   };
+  const openFy = resolveFinancialYear(financialYear || financialYearFromMonthKey(monthKey));
 
   if (rowId) {
     const existing = await prisma.labourAttendanceRow.findFirst({
@@ -332,6 +340,7 @@ export async function saveLabourAttendanceMark({
       jobDescription: "",
       marks: markCodes,
       dayJobs,
+      financialYear: openFy,
       sortOrder: sortOrder ?? count,
     },
   });
@@ -351,6 +360,7 @@ export async function saveLabourAttendanceRowMeta({
   designation,
   wagePerDay,
   sortOrder,
+  financialYear,
 }: {
   companyId: string;
   rowId?: string | null;
@@ -364,6 +374,7 @@ export async function saveLabourAttendanceRowMeta({
   designation?: string;
   wagePerDay?: number | string | null;
   sortOrder?: number;
+  financialYear?: string | null;
 }) {
   const name = String(fullName || "").trim();
   if (!name) throw new Error("Enter the employee name first.");
@@ -379,6 +390,7 @@ export async function saveLabourAttendanceRowMeta({
     wagePerDay,
     jobDescription,
   });
+  const openFy = resolveFinancialYear(financialYear || financialYearFromMonthKey(monthKey));
 
   if (rowId) {
     const existing = await prisma.labourAttendanceRow.findFirst({
@@ -404,6 +416,7 @@ export async function saveLabourAttendanceRowMeta({
       ...fields,
       marks: {},
       dayJobs: {},
+      financialYear: openFy,
       sortOrder: sortOrder ?? count,
     },
   });

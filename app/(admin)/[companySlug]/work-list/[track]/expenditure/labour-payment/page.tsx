@@ -3,11 +3,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams, notFound } from "next/navigation";
-import { Banknote, Download, Eye, FileText, Plus, Trash2 } from "lucide-react";
+import { Banknote, Download, Eye, FileText, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import {
+  listLabourPaymentSheetsAction,
   loadCrmBook,
   loadLabourPaymentBook,
   removeLabourPaymentLine,
+  renameLabourPaymentSheetAction,
   saveLabourPaymentLineAction,
 } from "../../../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
@@ -136,6 +138,7 @@ export default function LabourPaymentPage() {
     return fyMonths[0];
   });
   const [nameOfWork, setNameOfWork] = useState("");
+  const [nameOfWorkDraft, setNameOfWorkDraft] = useState("");
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
   const [companyAddress, setCompanyAddress] = useState(DEFAULT_ADDRESS);
@@ -150,9 +153,13 @@ export default function LabourPaymentPage() {
   const [busy, setBusy] = useState("");
   const [viewOpen, setViewOpen] = useState(false);
   const [viewPersonNo, setViewPersonNo] = useState<number | null>(null);
+  const [savedSheets, setSavedSheets] = useState<
+    Array<{ key: string; monthKey: string; nameOfWork: string; lineCount: number }>
+  >([]);
 
   const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+  const activeSheetKey = nameOfWork.trim() ? `pay:${monthKey}|${nameOfWork}` : "";
 
   function mapServerLines(serverLines: any[], fallbackFrom: string, fallbackTo: string): PaymentLine[] {
     return recompute(
@@ -184,6 +191,19 @@ export default function LabourPaymentPage() {
     if (!fyMonths.includes(monthKey)) setMonthKey(fyMonths[0]);
   }, [financialYear]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    setNameOfWorkDraft(nameOfWork);
+  }, [nameOfWork]);
+
+  function openSheet(sheet: { monthKey: string; nameOfWork: string }) {
+    setMonthKey(sheet.monthKey);
+    setNameOfWork(sheet.nameOfWork);
+    setNameOfWorkDraft(sheet.nameOfWork);
+    const match = workOptions.find((o) => o.value === sheet.nameOfWork);
+    if (match?.department) setDepartment(match.department);
+    if (match?.location) setLocation(match.location);
+  }
+
   function loadBook() {
     setLoading(true);
     // Only sync names from attendance when a Name Of Work is selected — otherwise
@@ -199,14 +219,16 @@ export default function LabourPaymentPage() {
         financialYear,
       }),
       loadCrmBook(companySlug, financialYear).catch(() => null),
+      listLabourPaymentSheetsAction(companySlug, track, financialYear).catch(() => []),
     ])
-      .then(([book, crm]) => {
+      .then(([book, crm, sheets]) => {
         if (book.companyName) setCompanyName(book.companyName);
         if (book.defaultAddress && !companyAddress) setCompanyAddress(book.defaultAddress);
         setFromDate(book.from || "");
         setToDate(book.to || "");
         setContracts(crm?.contracts || []);
         setSites(crm?.sites || []);
+        setSavedSheets(Array.isArray(sheets) ? sheets : []);
         const mapped = mapServerLines(book.lines || [], book.from || "", book.to || "");
         if (!workSelected) {
           setLines([newEmptyLine(1, book.from || "", book.to || "")]);
@@ -231,9 +253,43 @@ export default function LabourPaymentPage() {
     setLines((prev) => recompute(prev.map((l) => (l.rowKey === rowKey ? { ...l, ...patch } : l))));
   }
 
-  function onWorkPick(value: string) {
-    setNameOfWork(value);
-    const match = workOptions.find((o) => o.value === value);
+  async function onWorkPick(value: string) {
+    const next = String(value || "").trim();
+    const prev = String(nameOfWork || "").trim();
+    const hasSaved = lines.some((l) => l.id);
+    const targetExists = savedSheets.some(
+      (s) => s.monthKey === monthKey && String(s.nameOfWork || "").trim().toLowerCase() === next.toLowerCase(),
+    );
+
+    // Editing an open sheet: rename Name Of Work instead of only switching sheets.
+    if (hasSaved && prev && next && prev.toLowerCase() !== next.toLowerCase() && !targetExists) {
+      setBusy("rename-work");
+      try {
+        await renameLabourPaymentSheetAction(companySlug, {
+          track,
+          monthKey,
+          fromNameOfWork: prev,
+          toNameOfWork: next,
+          financialYear,
+        });
+        setNameOfWork(next);
+        setSavedSheets((prevSheets) =>
+          prevSheets.map((s) =>
+            s.monthKey === monthKey && s.nameOfWork === prev ? { ...s, key: `pay:${monthKey}|${next}`, nameOfWork: next } : s,
+          ),
+        );
+        setError("");
+      } catch (err: any) {
+        setError(friendlyPublicError(err.message || "Could not rename Name Of Work."));
+        return;
+      } finally {
+        setBusy("");
+      }
+    } else {
+      setNameOfWork(value);
+    }
+
+    const match = workOptions.find((o) => o.value === value || o.value === next);
     if (match?.department) setDepartment(match.department);
     if (match?.location) setLocation(match.location);
   }
@@ -473,6 +529,50 @@ export default function LabourPaymentPage() {
         </div>
       </div>
 
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div>
+          <h2 className="text-sm font-black text-slate-900">Saved payment sheets</h2>
+          <p className="text-[11px] text-slate-500">Open one sheet to edit — same as Items Purchase bills.</p>
+        </div>
+        {savedSheets.length ? (
+          <div className="flex flex-wrap gap-2">
+            {savedSheets.map((sheet) => {
+              const active = activeSheetKey === sheet.key;
+              const [y, m] = sheet.monthKey.split("-").map(Number);
+              const label = new Date(y, (m || 1) - 1, 1).toLocaleString("en-IN", {
+                month: "short",
+                year: "numeric",
+              });
+              return (
+                <button
+                  key={sheet.key}
+                  type="button"
+                  onClick={() => openSheet(sheet)}
+                  className={`text-left rounded-xl border px-3 py-2 min-w-[180px] transition ${
+                    active
+                      ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-300"
+                      : "border-slate-200 bg-slate-50 hover:border-emerald-300 hover:bg-emerald-50/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-900">
+                    <FolderOpen className="h-3.5 w-3.5 text-emerald-700" aria-hidden />
+                    {label}
+                    <span className="ml-auto inline-flex items-center gap-1 text-emerald-800">
+                      <Pencil className="h-3 w-3" aria-hidden />
+                      Edit
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5 truncate">{sheet.nameOfWork}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{sheet.lineCount} line(s)</div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">No saved sheets yet — pick Name Of Work and save lines.</p>
+        )}
+      </section>
+
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 bg-white border border-slate-200 rounded-xl p-4">
         <label className="text-xs font-bold text-slate-700 block">
           Month
@@ -492,11 +592,18 @@ export default function LabourPaymentPage() {
               value={nameOfWork}
               options={workOptions}
               placeholder="Select name of work"
-              onChange={onWorkPick}
+              onChange={(value) => void onWorkPick(value)}
               emptyHint={`No ${workListTrackLabel(track)} works yet — add in Work Register.`}
               allowCustom
             />
           </div>
+          <input
+            value={nameOfWorkDraft}
+            onChange={(e) => setNameOfWorkDraft(e.target.value)}
+            onBlur={() => void onWorkPick(nameOfWorkDraft)}
+            placeholder="Or type / edit name of work"
+            className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
         </label>
         <label className="text-xs font-bold text-slate-700 block">
           Department Name

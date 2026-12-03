@@ -552,6 +552,7 @@ export async function POST(
           : Number(body.taxableAmount);
       const data = {
         contractId: body.contractId || null,
+        nameOfWork: String(body.nameOfWork || "").trim(),
         itemName: String(body.itemName || body.remarks || "Item"),
         hsn: body.hsn ? String(body.hsn).trim() : null,
         quantity: qty,

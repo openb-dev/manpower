@@ -602,6 +602,8 @@ export default function CrmPage() {
   }
 
   function openCreateModal() {
+    // New entries only from Work Index → Show all Category of work (no track filter).
+    if (trackLabel) return;
     setEditingId(null);
     setModalSection("PRE");
     setClientName("");
@@ -711,7 +713,8 @@ export default function CrmPage() {
 
   function openEditModal(c: Contract) {
     setEditingId(c.id);
-    setModalSection(activeTab === "EMD_REGISTER" ? "EMD" : activeTab === "PG_REGISTER" ? "PG" : "GENERAL");
+    // Start on Client & Location so Name Of Work is easy to edit (also on Work Register sheet).
+    setModalSection(activeTab === "EMD_REGISTER" ? "EMD" : activeTab === "PG_REGISTER" ? "PG" : "PRE");
 
     setClientName(c.clientName || "");
     setLocationName(c.workLocation || "");
@@ -1240,8 +1243,8 @@ export default function CrmPage() {
           </h1>
           <p className="text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">
             {trackLabel
-              ? `Show ${trackLabel} works with box system.`
-              : "Show all category of work with box system (Manpower / Construction / Supply)."}{" "}
+              ? `Show ${trackLabel} works with box system. New entries are added from Work Index → Show all Category of work.`
+              : "Show all category of work with box system (Manpower / Construction / Supply). Add new Work Register entries here."}{" "}
             Use the site and name-of-work dropdowns to pick a record. Tender money is when applying;
             bank guarantee is after winning.
           </p>
@@ -1268,7 +1271,11 @@ export default function CrmPage() {
                   options={workNameOptions.length ? workNameOptions : allSiteWorkNames}
                   placeholder={trackLabel ? `Select ${trackLabel} work` : "Select name of work"}
                   onChange={setWorkNameFilter}
-                  emptyHint="No works yet — add a Work Register entry."
+                  emptyHint={
+                    trackLabel
+                      ? `No ${trackLabel} works yet — add from Work Index → all categories.`
+                      : "No works yet — add a Work Register entry."
+                  }
                   allowCustom
                   customPlaceholder="Type work name"
                 />
@@ -1277,15 +1284,18 @@ export default function CrmPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={openCreateModal}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] transition text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2"
-          >
-            <span className="text-base leading-none">+</span>
-            <span>New Work Register Entry</span>
-          </button>
-        </div>
+        {!trackLabel ? (
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] transition text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2"
+            >
+              <span className="text-base leading-none">+</span>
+              <span>New Work Register Entry</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* KPI Cards */}
@@ -1468,7 +1478,9 @@ export default function CrmPage() {
             siteFilter ||
             workNameFilter
               ? "No records matched your search and filter criteria. Try resetting filters."
-              : "No contract or tender records have been registered yet. Click '+ New Work Register Entry' to record your first contract."}
+              : trackLabel
+                ? `No ${trackLabel} works yet. Add a new entry from Work Index → Show all Category of work.`
+                : "No contract or tender records have been registered yet. Click '+ New Work Register Entry' to record your first contract."}
           </p>
           {(searchQuery ||
             statusFilter !== "ALL" ||
@@ -1562,7 +1574,7 @@ export default function CrmPage() {
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Date of Start</th>
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Date of Completion</th>
                         <th className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
-                        <th className="border border-slate-300 p-1 text-center align-middle">Open</th>
+                        <th className="border border-slate-300 p-1 text-center align-middle">Edit</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1674,7 +1686,7 @@ export default function CrmPage() {
                         <th colSpan={5} className="border border-slate-300 p-1 text-center">Reimbursement Details</th>
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Other</th>
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Remarks</th>
-                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Open</th>
+                        <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Edit</th>
                       </tr>
                       <tr>
                         <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Amount</th>
@@ -1867,7 +1879,7 @@ export default function CrmPage() {
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Make Agency</th>
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Applicant Agency</th>
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Remark/Status</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Open</th>
+                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Edit</th>
                     </tr>
                     <tr>
                       <th className="border border-slate-300 p-1.5 text-center">FD No.</th>
@@ -1995,7 +2007,7 @@ export default function CrmPage() {
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Make Agency</th>
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Applicant Agency</th>
                       <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Remark/Status</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Open</th>
+                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Edit</th>
                     </tr>
                     <tr>
                       <th className="border border-slate-300 p-1.5 text-center">FD No.</th>
@@ -2144,7 +2156,9 @@ export default function CrmPage() {
                 <div className="space-y-4 max-w-xl">
                   <div className="border-b border-slate-100 pb-2">
                     <h3 className="text-sm font-bold text-slate-800">Before the Work Register</h3>
-                    <p className="text-xs text-slate-500">Fill client name and location first. These stay off the Excel sheet.</p>
+                    <p className="text-xs text-slate-500">
+                      Fill kind, client, Name Of Work and location first. You can change Name Of Work here when editing.
+                    </p>
                   </div>
                   <label className="block text-xs font-bold text-slate-700">
                     Kind of work
@@ -2162,6 +2176,26 @@ export default function CrmPage() {
                     </span>
                   </label>
                   <RegisterField label="Client name" value={clientName} onChange={setClientName} placeholder="e.g. K. Das & Co." />
+                  <label className="block text-xs font-bold text-slate-700">
+                    Name Of Work
+                    <div className="mt-1">
+                      <ListPicker
+                        value={workName}
+                        options={workNameOptions}
+                        placeholder="Select name of work"
+                        onChange={setWorkName}
+                        emptyHint="Type a new name of work."
+                        allowCustom
+                        customPlaceholder="Type name of work"
+                      />
+                    </div>
+                    <input
+                      value={workName}
+                      onChange={(e) => setWorkName(e.target.value)}
+                      placeholder="Or type / edit name of work"
+                      className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
+                  </label>
                   <label className="block text-xs font-bold text-slate-700">
                     Site / Location
                     <div className="mt-1">

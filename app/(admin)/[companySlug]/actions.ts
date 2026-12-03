@@ -319,6 +319,44 @@ export async function loadLabourAttendanceBook(
   });
 }
 
+export async function listLabourAttendanceSheetsAction(
+  companySlug: string,
+  track: string,
+  financialYear?: string | null,
+) {
+  const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const { listLabourAttendanceSheets } = await import("@/modules/labourAttendance/services");
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
+  return toClientJson(
+    await listLabourAttendanceSheets({ companyId: company.id, track, financialYear: fy }),
+  );
+}
+
+export async function renameLabourAttendanceSheetAction(
+  companySlug: string,
+  input: {
+    track: string;
+    monthKey: string;
+    fromNameOfWork: string;
+    toNameOfWork: string;
+    financialYear?: string | null;
+  },
+) {
+  const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const { renameLabourAttendanceSheet } = await import("@/modules/labourAttendance/services");
+  const fy = isFinancialYear(input.financialYear) ? input.financialYear : null;
+  return renameLabourAttendanceSheet({
+    companyId: company.id,
+    track: input.track,
+    monthKey: input.monthKey,
+    fromNameOfWork: input.fromNameOfWork,
+    toNameOfWork: input.toNameOfWork,
+    financialYear: fy,
+  });
+}
+
 export async function saveLabourAttendanceDay(
   companySlug: string,
   input: {
@@ -476,6 +514,44 @@ export async function loadLabourPaymentBook(
     attendancePeople,
     companyName: company.legalName || company.shortName,
     defaultAddress: DEFAULT_ADDRESS,
+  });
+}
+
+export async function listLabourPaymentSheetsAction(
+  companySlug: string,
+  track: string,
+  financialYear?: string | null,
+) {
+  const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const { listLabourPaymentSheets } = await import("@/modules/labourPayment/services");
+  const fy = isFinancialYear(financialYear) ? financialYear : null;
+  return toClientJson(
+    await listLabourPaymentSheets({ companyId: company.id, track, financialYear: fy }),
+  );
+}
+
+export async function renameLabourPaymentSheetAction(
+  companySlug: string,
+  input: {
+    track: string;
+    monthKey: string;
+    fromNameOfWork: string;
+    toNameOfWork: string;
+    financialYear?: string | null;
+  },
+) {
+  const { company } = await requireCompany(companySlug);
+  const { isFinancialYear } = await import("@/lib/financialYear");
+  const { renameLabourPaymentSheet } = await import("@/modules/labourPayment/services");
+  const fy = isFinancialYear(input.financialYear) ? input.financialYear : null;
+  return renameLabourPaymentSheet({
+    companyId: company.id,
+    track: input.track,
+    monthKey: input.monthKey,
+    fromNameOfWork: input.fromNameOfWork,
+    toNameOfWork: input.toNameOfWork,
+    financialYear: fy,
   });
 }
 

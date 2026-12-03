@@ -657,6 +657,7 @@ model Purchase {
   id                String        @id @default(uuid())
   companyId         String        @map("company_id")
   contractId        String?       @map("contract_id")
+  nameOfWork        String        @default("") @map("name_of_work")
   itemName          String        @map("item_name") // Item / Description
   hsn               String?       // HSN / SAC from tax invoice
   quantity          Decimal?      @db.Decimal(14, 3)

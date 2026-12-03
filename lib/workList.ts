@@ -54,7 +54,7 @@ export function workListTrackItems(
     {
       id: "register",
       label: "Work Register",
-      note: `Show ${label} works with box system`,
+      note: `Show ${label} works with box system (add new from Work Index → all categories)`,
       href: withFinancialYear(`/${companySlug}/crm?track=${track}`, fy),
     },
     {

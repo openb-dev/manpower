@@ -176,7 +176,7 @@ export default function WorkListPage() {
         <WorkListCard
           href={withFinancialYear(`/${companySlug}/crm`, financialYear)}
           title="Show all Category of work"
-          note="With box system — site & name-of-work dropdowns for every kind"
+          note="Add new Work Register entries here — site & name-of-work for every kind"
           icon={LayoutGrid}
           accent="slate"
         />

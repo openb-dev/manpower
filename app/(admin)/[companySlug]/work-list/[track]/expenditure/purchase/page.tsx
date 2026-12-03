@@ -10,7 +10,7 @@ import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantForm
 import { moneyText } from "@/lib/purchaseGstr";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
 import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
-import { contractsForTrack, dutySiteOptions } from "@/lib/workSiteOptions";
+import { contractsForTrack, dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { downloadItemPurchaseExcel } from "@/lib/downloadItemPurchaseExcel";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -40,6 +40,7 @@ type PurchaseRow = CommonFields & {
   deliveryPlace: string;
   deliveryDate: string;
   contractId: string;
+  nameOfWork: string;
 };
 
 const NEW_BILL_KEY = "__new__";
@@ -101,7 +102,7 @@ function billKeyOf(row: { invoiceNo?: string; vendorName?: string; id?: string }
   return row.id ? `row:${row.id}` : NEW_BILL_KEY;
 }
 
-function newEmptyRow(common?: Partial<CommonFields>, contractId = ""): PurchaseRow {
+function newEmptyRow(common?: Partial<CommonFields>, nameOfWork = ""): PurchaseRow {
   return {
     rowKey: `pur-${crypto.randomUUID()}`,
     id: "",
@@ -113,7 +114,8 @@ function newEmptyRow(common?: Partial<CommonFields>, contractId = ""): PurchaseR
     remarks: "",
     deliveryPlace: "",
     deliveryDate: "",
-    contractId,
+    contractId: "",
+    nameOfWork,
     ...emptyCommon(),
     ...pickCommon(common || {}),
   };
@@ -142,6 +144,11 @@ function mapServerRow(row: any): PurchaseRow {
     cgstRate: row.cgstRate || "NIL",
     sgstRate: row.sgstRate || "NIL",
     contractId: row.contractId || "",
+    nameOfWork:
+      row.nameOfWork ||
+      row.contract?.workName ||
+      row.contract?.clientName ||
+      "",
   };
 }
 
@@ -224,14 +231,17 @@ export default function ItemPurchasePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState("");
+  const [filterNameOfWork, setFilterNameOfWork] = useState("");
 
   const billList = useMemo(() => {
+    const work = filterNameOfWork.trim().toLowerCase();
     const map = new Map<
       string,
       { key: string; vendorName: string; invoiceNo: string; purchaseDate: string; lineCount: number; amount: number }
     >();
     for (const row of allRows) {
       if (!row.id) continue;
+      if (work && String(row.nameOfWork || "").trim().toLowerCase() !== work) continue;
       const key = billKeyOf(row);
       const cur = map.get(key);
       const amount = Number(row.amount) || 0;
@@ -253,14 +263,14 @@ export default function ItemPurchasePage() {
     return Array.from(map.values()).sort((a, b) =>
       String(b.purchaseDate).localeCompare(String(a.purchaseDate)),
     );
-  }, [allRows]);
+  }, [allRows, filterNameOfWork]);
 
   const common = useMemo(() => pickCommon(rows[0] || emptyCommon()), [rows]);
 
   function openBill(key: string) {
     if (key === NEW_BILL_KEY) {
       setActiveBillKey(NEW_BILL_KEY);
-      setRows([newEmptyRow()]);
+      setRows([newEmptyRow(undefined, filterNameOfWork)]);
       return;
     }
     const lines = allRows.filter((r) => billKeyOf(r) === key);
@@ -303,7 +313,17 @@ export default function ItemPurchasePage() {
   }, [companySlug, financialYear]);
 
   const trackContracts = useMemo(() => contractsForTrack(contracts, track), [contracts, track]);
+  const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+
+  function contractIdForWorkName(name: string) {
+    const key = String(name || "").trim().toLowerCase();
+    if (!key) return "";
+    const match = trackContracts.find(
+      (c) => String(c.workName || c.clientName || "").trim().toLowerCase() === key,
+    );
+    return match?.id || "";
+  }
 
   const itemsTotal = useMemo(
     () => rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
@@ -371,7 +391,8 @@ export default function ItemPurchasePage() {
           deliveryPlace: merged.deliveryPlace,
           deliveryDate: parseDateValue(merged.deliveryDate)?.toISOString().slice(0, 10),
           remarks: merged.remarks,
-          contractId: merged.contractId || null,
+          contractId: merged.contractId || contractIdForWorkName(merged.nameOfWork) || null,
+          nameOfWork: merged.nameOfWork || "",
           ...(merged.id || !financialYear ? {} : { financialYear }),
         }),
       });
@@ -511,11 +532,27 @@ export default function ItemPurchasePage() {
         <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
       ) : (
         <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 bg-white border border-slate-200 rounded-xl p-4">
+            <label className="text-xs font-bold text-slate-700 block md:col-span-2">
+              Name Of Work
+              <div className="mt-1">
+                <ListPicker
+                  value={filterNameOfWork}
+                  options={workOptions}
+                  placeholder="Select name of work"
+                  onChange={setFilterNameOfWork}
+                  emptyHint={`No ${workListTrackLabel(track)} works yet — add in Work Register.`}
+                  allowCustom
+                />
+              </div>
+            </label>
+          </div>
+
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-black text-slate-900">Saved bills</h2>
-                <p className="text-[11px] text-slate-500">Open one bill sheet at a time.</p>
+                <p className="text-[11px] text-slate-500">Click Edit to open one bill sheet at a time.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -564,7 +601,7 @@ export default function ItemPurchasePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRows((prev) => [...prev, newEmptyRow(common)])}
+                  onClick={() => setRows((prev) => [...prev, newEmptyRow(common, filterNameOfWork)])}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-bold rounded-lg hover:bg-amber-100"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -599,6 +636,7 @@ export default function ItemPurchasePage() {
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-900">
                         <FolderOpen className="h-3.5 w-3.5 text-amber-700" aria-hidden />
                         Bill {i + 1}: {b.invoiceNo}
+                        <span className="ml-auto text-amber-800 font-bold">Edit</span>
                       </div>
                       <div className="text-[11px] text-slate-600 mt-0.5 truncate">{b.vendorName}</div>
                     </button>
@@ -636,7 +674,7 @@ export default function ItemPurchasePage() {
                   <th className="border border-slate-400 p-1.5 text-center min-w-[100px]">Delivery Charges</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">CGST %</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">SGST %</th>
-                  <th className="border border-slate-400 p-1.5 text-center min-w-[160px]">Link to project</th>
+                  <th className="border border-slate-400 p-1.5 text-center min-w-[180px]">Name Of Work</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[120px]">Delivery Place</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[96px]">Delivery Date</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[110px]">Remarks</th>
@@ -818,22 +856,20 @@ export default function ItemPurchasePage() {
                         ) : null}
                       </td>
                       <td className="border border-slate-400 p-0.5">
-                        <select
-                          value={row.contractId}
-                          onChange={(e) => {
-                            const contractId = e.target.value;
-                            patchLine(row.rowKey, { contractId });
-                            void persistRowData({ ...row, contractId }, common);
+                        <ListPicker
+                          value={row.nameOfWork}
+                          options={workOptions}
+                          placeholder="Select name of work"
+                          onChange={(value) => {
+                            const nameOfWork = value;
+                            const contractId = contractIdForWorkName(value);
+                            patchLine(row.rowKey, { nameOfWork, contractId });
+                            void persistRowData({ ...row, nameOfWork, contractId }, common);
                           }}
-                          className={`${cell} cursor-pointer`}
-                        >
-                          <option value="">General</option>
-                          {trackContracts.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.workName || c.clientName}
-                            </option>
-                          ))}
-                        </select>
+                          emptyHint={`No ${workListTrackLabel(track)} works yet — add in Work Register.`}
+                          allowCustom
+                          customPlaceholder="Type name of work"
+                        />
                       </td>
 
                       <td className="border border-slate-400 p-0.5">

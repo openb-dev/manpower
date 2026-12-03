@@ -414,4 +414,84 @@ export async function deleteLabourPaymentLine({
   return { success: true };
 }
 
+/** Rename Name Of Work on every saved payment line for a month sheet. */
+export async function renameLabourPaymentSheet({
+  companyId,
+  track,
+  monthKey,
+  fromNameOfWork,
+  toNameOfWork,
+  financialYear,
+}: {
+  companyId: string;
+  track: string;
+  monthKey: string;
+  fromNameOfWork: string;
+  toNameOfWork: string;
+  financialYear?: string | null;
+}) {
+  const from = String(fromNameOfWork || "").trim();
+  const to = String(toNameOfWork || "").trim();
+  if (!from || !to || from === to) return { updated: 0 };
+  const where: {
+    companyId: string;
+    track: string;
+    monthKey: string;
+    nameOfWork: string;
+    deletedAt: null;
+    financialYear?: string;
+  } = {
+    companyId,
+    track,
+    monthKey,
+    nameOfWork: from,
+    deletedAt: null,
+  };
+  if (financialYear) where.financialYear = financialYear;
+  const result = await prisma.labourPaymentLine.updateMany({
+    where,
+    data: { nameOfWork: to },
+  });
+  return { updated: result.count };
+}
+
+/** Saved payment sheets (month + name of work) for purchase-style Edit openers. */
+export async function listLabourPaymentSheets({
+  companyId,
+  track,
+  financialYear,
+}: {
+  companyId: string;
+  track: string;
+  financialYear?: string | null;
+}) {
+  const where: {
+    companyId: string;
+    track: string;
+    deletedAt: null;
+    financialYear?: string;
+    NOT: { nameOfWork: string };
+  } = {
+    companyId,
+    track,
+    deletedAt: null,
+    NOT: { nameOfWork: "" },
+  };
+  if (financialYear) where.financialYear = financialYear;
+
+  const groups = await prisma.labourPaymentLine.groupBy({
+    by: ["monthKey", "nameOfWork"],
+    where,
+    _count: { _all: true },
+    orderBy: [{ monthKey: "desc" }, { nameOfWork: "asc" }],
+  });
+
+  return groups.map((g) => ({
+    key: `pay:${g.monthKey}|${g.nameOfWork}`,
+    monthKey: g.monthKey,
+    nameOfWork: g.nameOfWork,
+    lineCount: g._count._all,
+  }));
+}
+
 export { DEFAULT_ADDRESS };

@@ -116,6 +116,7 @@ export default function WorkProgressPage() {
   const skipAutosaveRef = useRef(true);
   const savingRef = useRef(false);
 
+  const [filterNameOfWork, setFilterNameOfWork] = useState("");
   const [nameOfWork, setNameOfWork] = useState("");
   const [workOrderNo, setWorkOrderNo] = useState("");
   const [workOrderDate, setWorkOrderDate] = useState("");
@@ -213,7 +214,17 @@ export default function WorkProgressPage() {
 
   function openNew() {
     resetForm();
+    if (filterNameOfWork.trim()) {
+      setNameOfWork(filterNameOfWork);
+      const match = workOptions.find((o) => o.value === filterNameOfWork);
+      if (match?.department) setDepartment(match.department);
+      if (match?.location) setSituation(match.location);
+    }
     setShowModal(true);
+  }
+
+  function onFilterWorkPick(value: string) {
+    setFilterNameOfWork(value);
   }
 
   function dateIn(value: unknown) {
@@ -491,11 +502,18 @@ export default function WorkProgressPage() {
   );
 
   const visibleReports = useMemo(() => {
-    if (!isWorkListTrack(workTrack)) return reports;
-    const allowed = new Set(workOptions.map((o) => o.value.toLowerCase()));
-    if (!allowed.size) return [];
-    return reports.filter((row) => allowed.has(String(row.nameOfWork || "").trim().toLowerCase()));
-  }, [reports, workTrack, workOptions]);
+    let list = reports;
+    if (isWorkListTrack(workTrack)) {
+      const allowed = new Set(workOptions.map((o) => o.value.toLowerCase()));
+      if (!allowed.size) return [];
+      list = list.filter((row) => allowed.has(String(row.nameOfWork || "").trim().toLowerCase()));
+    }
+    const work = filterNameOfWork.trim().toLowerCase();
+    if (work) {
+      list = list.filter((row) => String(row.nameOfWork || "").trim().toLowerCase() === work);
+    }
+    return list;
+  }, [reports, workTrack, workOptions, filterNameOfWork]);
 
   const pickedCount = visibleReports.filter((row) => selectedIds.includes(row.id)).length;
 
@@ -542,18 +560,6 @@ export default function WorkProgressPage() {
               : "Show all site / work names with box system."}{" "}
             Same format as the office Excel: BOQ, R.A. bills, extra items, recoveries.
           </p>
-          {workOptions.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-1.5 max-w-3xl">
-              {workOptions.map((opt) => (
-                <span
-                  key={opt.value}
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700"
-                >
-                  {opt.label}
-                </span>
-              ))}
-            </div>
-          ) : null}
         </div>
         <button
           type="button"
@@ -562,6 +568,26 @@ export default function WorkProgressPage() {
         >
           New report
         </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 bg-white border border-slate-200 rounded-xl p-4">
+        <label className="text-xs font-bold text-slate-700 block md:col-span-2">
+          Name Of Work
+          <div className="mt-1">
+            <ListPicker
+              value={filterNameOfWork}
+              options={workOptions}
+              placeholder="Select name of work"
+              onChange={onFilterWorkPick}
+              emptyHint={
+                trackLabel
+                  ? `No ${trackLabel} works yet — add in Work Register.`
+                  : "No works or sites yet — add in Work Register."
+              }
+              allowCustom
+            />
+          </div>
+        </label>
       </div>
 
       {loading ? (
@@ -624,13 +650,13 @@ export default function WorkProgressPage() {
                       aria-label={allRowsSelected(visibleReports) ? "Deselect all" : "Select all"}
                     />
                   </th>
-                  <th className="p-2">Name of work</th>
+                  <th className="p-2">Name Of Work</th>
                   <th className="p-2">Department</th>
                   <th className="p-2">Situation</th>
                   <th className="p-2">Work Status</th>
                   <th className="p-2 whitespace-nowrap">Report date</th>
                   <th className="p-2">Agency</th>
-                  <th className="p-2">Open</th>
+                  <th className="p-2">Edit</th>
                 </tr>
               </thead>
               <tbody>
@@ -701,11 +727,11 @@ export default function WorkProgressPage() {
             <form noValidate onSubmit={handleSave} className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="md:col-span-2">
-                  <Field no={1} label="Name of work">
+                  <Field no={1} label="Name Of Work">
                     <ListPicker
                       value={nameOfWork}
                       options={workOptions}
-                      placeholder="Select site / work name"
+                      placeholder="Select name of work"
                       onChange={setNameOfWork}
                       emptyHint={
                         trackLabel
@@ -713,7 +739,7 @@ export default function WorkProgressPage() {
                           : "No works or sites yet — add in Work Register."
                       }
                       allowCustom
-                      customPlaceholder="Type a site or work name"
+                      customPlaceholder="Type name of work"
                     />
                   </Field>
                 </div>

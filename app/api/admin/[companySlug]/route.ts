@@ -539,9 +539,18 @@ export async function POST(
       const paymentThrough = String(body.paymentThrough || "")
         .trim()
         .toUpperCase();
+      const taxable =
+        body.taxableAmount === "" || body.taxableAmount == null
+          ? amountFromQty != null
+            ? amountFromQty
+            : body.amount === "" || body.amount == null
+              ? null
+              : Number(body.amount)
+          : Number(body.taxableAmount);
       const data = {
         contractId: body.contractId || null,
         itemName: String(body.itemName || body.remarks || "Item"),
+        hsn: body.hsn ? String(body.hsn).trim() : null,
         quantity: qty,
         unit: body.unit ? String(body.unit) : null,
         rate,
@@ -549,8 +558,7 @@ export async function POST(
         purchaseLocation: body.purchaseLocation ? String(body.purchaseLocation) : null,
         supplierGstin: body.supplierGstin ? String(body.supplierGstin).trim().toUpperCase() : null,
         amount: Number(body.amount ?? amountFromQty ?? 0),
-        taxableAmount:
-          body.taxableAmount === "" || body.taxableAmount == null ? null : Number(body.taxableAmount),
+        taxableAmount: taxable != null && Number.isFinite(taxable) ? taxable : null,
         igst: body.igst === "" || body.igst == null ? null : Number(body.igst),
         cgst: body.cgst === "" || body.cgst == null ? null : Number(body.cgst),
         sgst: body.sgst === "" || body.sgst == null ? null : Number(body.sgst),

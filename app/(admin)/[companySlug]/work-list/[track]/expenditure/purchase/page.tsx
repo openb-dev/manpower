@@ -6,7 +6,7 @@ import { useParams, useSearchParams, notFound } from "next/navigation";
 import { Download, FilePlus2, FolderOpen, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { loadProcurementBook } from "../../../../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
-import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
+import { compareDatesAsc, formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
 import { moneyText } from "@/lib/purchaseGstr";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
 import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
@@ -235,9 +235,7 @@ export default function ItemPurchasePage() {
         if (!cur.purchaseDate && row.purchaseDate) cur.purchaseDate = row.purchaseDate;
       }
     }
-    return Array.from(map.values()).sort((a, b) =>
-      String(b.purchaseDate).localeCompare(String(a.purchaseDate)),
-    );
+    return Array.from(map.values()).sort((a, b) => compareDatesAsc(a.purchaseDate, b.purchaseDate));
   }, [allRows, filterNameOfWork]);
 
   const common = useMemo(() => pickCommon(rows[0] || emptyCommon()), [rows]);

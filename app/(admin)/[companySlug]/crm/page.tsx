@@ -14,7 +14,7 @@ import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/fi
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import ListPicker from "@/components/admin/ListPicker";
-import { formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
+import { compareDatesAsc, formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
 import {
   downloadPgRegisterExcel,
   pgIssueBgNo as issueBgNoOf,
@@ -1006,11 +1006,17 @@ export default function CrmPage() {
 
   const workRows = useMemo(() => {
     return filteredContracts.slice().sort((a, b) => {
-      const client = String(a.clientName || "").localeCompare(String(b.clientName || ""));
-      if (client) return client;
-      const loc = String(a.workLocation || "").localeCompare(String(b.workLocation || ""));
-      if (loc) return loc;
-      return String(a.awardedDate || a.createdAt || "").localeCompare(String(b.awardedDate || b.createdAt || ""));
+      const startA = a.startAgreement || a.startActual || "";
+      const startB = b.startAgreement || b.startActual || "";
+      const byStart = compareDatesAsc(startA, startB);
+      if (byStart) return byStart;
+      const byAward = compareDatesAsc(a.awardedDate, b.awardedDate);
+      if (byAward) return byAward;
+      return String(a.workName || a.clientName || "").localeCompare(
+        String(b.workName || b.clientName || ""),
+        "en",
+        { sensitivity: "base" },
+      );
     });
   }, [filteredContracts]);
 

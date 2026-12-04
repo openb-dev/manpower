@@ -191,7 +191,7 @@ export async function loadProcurementBook(companySlug: string, financialYear?: s
   const purchases = await prisma.purchase.findMany({
     where: { companyId: company.id, deletedAt: null, ...fyWhere },
     include: { contract: true },
-    orderBy: { purchaseDate: "desc" },
+    orderBy: { purchaseDate: "asc" },
   });
   const [contracts, sites] = await Promise.all([
     prisma.contract.findMany({
@@ -785,7 +785,7 @@ export async function loadCompanyReports(companySlug: string) {
     prisma.purchase.findMany({
       where: { companyId: company.id, deletedAt: null },
       include: { contract: { select: { clientName: true } } },
-      orderBy: { purchaseDate: "desc" },
+      orderBy: { purchaseDate: "asc" },
     }),
     prisma.$queryRaw<any[]>`
       SELECT id, entry_date AS "entryDate", narration, voucher_number AS "voucherNumber",

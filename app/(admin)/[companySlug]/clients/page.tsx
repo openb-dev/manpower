@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Contact, Download, Plus, Trash2, X } from "lucide-react";
 import { loadClientDetailsBook } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { downloadClientDetailsExcel } from "@/lib/downloadClientDetailsExcel";
+import { prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
 
 const FIELD =
   "w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white";
@@ -119,6 +120,7 @@ export default function ClientsDetailsPage() {
   }
 
   const companyName = company?.legalName || company?.shortName || "M/s. N.K. Enterprise";
+  const displayRows = useMemo(() => prepareClientDetailsRows(rows), [rows]);
 
   return (
     <div className="space-y-5">
@@ -137,8 +139,8 @@ export default function ClientsDetailsPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => void downloadClientDetailsExcel({ companyName, rows })}
-            disabled={!rows.length}
+            onClick={() => void downloadClientDetailsExcel({ companyName, rows: displayRows })}
+            disabled={!displayRows.length}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold rounded-lg disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden />
@@ -169,12 +171,12 @@ export default function ClientsDetailsPage() {
                 <th className="border border-slate-400 p-1.5 text-center min-w-[140px]">Officer Name</th>
                 <th className="border border-slate-400 p-1.5 text-center min-w-[120px]">Designation</th>
                 <th className="border border-slate-400 p-1.5 text-center min-w-[130px]">
-                  Contract Number
+                  Contact Number
                   <br />
                   (Official)
                 </th>
                 <th className="border border-slate-400 p-1.5 text-center min-w-[130px]">
-                  Contract Number
+                  Contact Number
                   <br />
                   (Personal)
                 </th>
@@ -197,14 +199,14 @@ export default function ClientsDetailsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 ? (
+              {displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="border border-slate-400 p-8 text-center text-slate-400">
                     No client rows yet. Add a row.
                   </td>
                 </tr>
               ) : (
-                rows.map((row, i) => (
+                displayRows.map((row, i) => (
                   <tr key={row.id} className="hover:bg-indigo-50/40">
                     <td className="border border-slate-400 p-1.5 text-center">{i + 1}</td>
                     <td className="border border-slate-400 p-1.5 font-semibold">{row.departmentName || "—"}</td>
@@ -309,14 +311,14 @@ export default function ClientsDetailsPage() {
                   inputMode="numeric"
                 />
               </Field>
-              <Field label="Contract Number (Official)">
+              <Field label="Contact Number (Official)">
                 <input
                   value={form.contactOfficial}
                   onChange={(e) => setForm((f) => ({ ...f, contactOfficial: e.target.value }))}
                   className={FIELD}
                 />
               </Field>
-              <Field label="Contract Number (Personal)">
+              <Field label="Contact Number (Personal)">
                 <input
                   value={form.contactPersonal}
                   onChange={(e) => setForm((f) => ({ ...f, contactPersonal: e.target.value }))}

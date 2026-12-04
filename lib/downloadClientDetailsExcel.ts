@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -36,8 +37,8 @@ export async function downloadClientDetailsExcel({
     "Department Name",
     "Officer Name",
     "Designation",
-    "Contract Number (Official)",
-    "Contract Number (Personal)",
+    "Contact Number (Official)",
+    "Contact Number (Personal)",
     "WhatsApp Number",
     "Email ID (Official)",
     "Email ID (Personal)",
@@ -60,7 +61,8 @@ export async function downloadClientDetailsExcel({
   });
   headerRow.height = 32;
 
-  rows.forEach((row, i) => {
+  const ordered = prepareClientDetailsRows(rows);
+  ordered.forEach((row, i) => {
     const r = sheet.addRow([
       i + 1,
       row.departmentName || "",

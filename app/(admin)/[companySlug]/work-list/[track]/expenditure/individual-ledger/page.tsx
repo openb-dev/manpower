@@ -6,7 +6,7 @@ import { useParams, notFound } from "next/navigation";
 import { BookUser, Plus, Trash2 } from "lucide-react";
 import { loadCrmBook } from "../../../../actions";
 import { isWorkListTrack, workListTrackLabel, type WorkListTrack } from "@/lib/workList";
-import { maskDmyInput } from "@/lib/applicantFormFields";
+import { compareDatesAsc, maskDmyInput } from "@/lib/applicantFormFields";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -65,15 +65,20 @@ export default function IndividualLedgerPage() {
       });
   }, [companySlug]);
 
+  const displayRows = useMemo(
+    () => rows.slice().sort((a, b) => compareDatesAsc(a.date, b.date)),
+    [rows],
+  );
+
   const totals = useMemo(() => {
-    const debit = rows.reduce((s, r) => s + (Number(r.debit) || 0), 0);
-    const credit = rows.reduce((s, r) => s + (Number(r.credit) || 0), 0);
+    const debit = displayRows.reduce((s, r) => s + (Number(r.debit) || 0), 0);
+    const credit = displayRows.reduce((s, r) => s + (Number(r.credit) || 0), 0);
     return {
       debit: Math.round(debit * 100) / 100,
       credit: Math.round(credit * 100) / 100,
       balance: Math.round((debit - credit) * 100) / 100,
     };
-  }, [rows]);
+  }, [displayRows]);
 
   const cell =
     "w-full px-1.5 py-1 border-0 bg-transparent text-[11px] focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded";
@@ -171,7 +176,7 @@ export default function IndividualLedgerPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => (
+            {displayRows.map((row, i) => (
               <tr key={row.rowKey}>
                 <td className="border border-slate-400 p-1 text-center">{i + 1}</td>
                 <td className="border border-slate-400 p-0.5">

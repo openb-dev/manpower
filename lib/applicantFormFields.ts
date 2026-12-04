@@ -88,6 +88,16 @@ export function parseDateValue(value: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** Ascending chronological compare; missing dates sort last. */
+export function compareDatesAsc(a: unknown, b: unknown) {
+  const da = parseDateValue(a);
+  const db = parseDateValue(b);
+  if (!da && !db) return 0;
+  if (!da) return 1;
+  if (!db) return -1;
+  return da.getTime() - db.getTime();
+}
+
 export const FILE_DATA_KEYS = [
   "photo",
   "aadhaarFile",

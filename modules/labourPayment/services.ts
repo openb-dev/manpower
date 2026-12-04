@@ -483,7 +483,7 @@ export async function listLabourPaymentSheets({
     by: ["monthKey", "nameOfWork"],
     where,
     _count: { _all: true },
-    orderBy: [{ monthKey: "desc" }, { nameOfWork: "asc" }],
+    orderBy: [{ monthKey: "asc" }, { nameOfWork: "asc" }],
   });
 
   return groups.map((g) => ({

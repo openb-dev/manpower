@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { formatDateDmy } from "@/lib/applicantFormFields";
+import { compareDatesAsc, formatDateDmy } from "@/lib/applicantFormFields";
 
 function money(value: unknown) {
   const n = Number(value);
@@ -140,9 +140,11 @@ function lineOf(raw: any): WorkPaymentLine {
 
 export function workPaymentLines(row: any): WorkPaymentLine[] {
   const raw = row?.workPayments;
-  if (Array.isArray(raw) && raw.length) return raw.map(lineOf);
-  if (row?.grossAmount || row?.netAmount || row?.billNumber) {
-    return [
+  let lines: WorkPaymentLine[];
+  if (Array.isArray(raw) && raw.length) {
+    lines = raw.map(lineOf);
+  } else if (row?.grossAmount || row?.netAmount || row?.billNumber) {
+    lines = [
       lineOf({
         raBillNo: row.billNumber,
         mbNo: row.measurementBookNo,
@@ -162,8 +164,10 @@ export function workPaymentLines(row: any): WorkPaymentLine[] {
         epfo: row.esiPfDeduction,
       }),
     ];
+  } else {
+    return [emptyWorkPayment("")];
   }
-  return [emptyWorkPayment("")];
+  return lines.slice().sort((a, b) => compareDatesAsc(a.billDate, b.billDate));
 }
 
 export function paymentLineHasValue(line: WorkPaymentLine) {

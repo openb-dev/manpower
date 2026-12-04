@@ -170,15 +170,15 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
     y += rowH;
   });
 
-  const foot = labourPaymentFooterTotals(lines);
-  const sumAmount = foot.totalPaymentAmount;
-  const sumDone = foot.totalPaymentDone;
-  const sumBalance = foot.balance;
+  const footTotals = labourPaymentFooterTotals(lines);
+  const sumAmount = footTotals.totalPaymentAmount;
+  const sumDone = footTotals.totalPaymentDone;
+  const sumBalance = footTotals.balance;
   if (y + rowH > pageH - margin) {
     pdf.addPage();
     y = margin;
   }
-  const foot = [
+  const footRow = [
     "",
     "",
     "",
@@ -197,7 +197,7 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
     "",
   ];
   let fx = margin;
-  foot.forEach((cell, i) => {
+  footRow.forEach((cell, i) => {
     const w = widths[i];
     pdf.rect(fx, y, w, rowH);
     pdf.setFont("helvetica", "bold");

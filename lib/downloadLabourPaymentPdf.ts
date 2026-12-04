@@ -1,4 +1,5 @@
 import type { LabourPaymentExportLine } from "@/lib/downloadLabourPaymentExcel";
+import { labourPaymentFooterTotals } from "@/lib/labourPaymentMath";
 
 async function loadJsPdf() {
   const jspdfMod: any = await import("jspdf");
@@ -128,13 +129,9 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
 
   drawHeader();
 
-  let sumAmount = 0;
-  let sumDone = 0;
   const rowH = 6.5;
 
   lines.forEach((line) => {
-    sumAmount += Number(line.amount || 0);
-    sumDone += Number(line.actualPayment || 0);
     if (y + rowH > pageH - margin) {
       pdf.addPage();
       y = margin;
@@ -173,7 +170,10 @@ export async function downloadLabourPaymentPdf(opts: PdfOpts) {
     y += rowH;
   });
 
-  const sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
+  const foot = labourPaymentFooterTotals(lines);
+  const sumAmount = foot.totalPaymentAmount;
+  const sumDone = foot.totalPaymentDone;
+  const sumBalance = foot.balance;
   if (y + rowH > pageH - margin) {
     pdf.addPage();
     y = margin;

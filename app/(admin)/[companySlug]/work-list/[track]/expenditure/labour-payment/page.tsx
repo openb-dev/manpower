@@ -34,7 +34,7 @@ import {
   type LabourPaymentExportLine,
 } from "@/lib/downloadLabourPaymentExcel";
 import { downloadLabourPaymentPdf } from "@/lib/downloadLabourPaymentPdf";
-import { withRunningTotals } from "@/lib/labourPaymentMath";
+import { labourAmount, labourPaymentFooterTotals, withRunningTotals } from "@/lib/labourPaymentMath";
 import LabourPaymentSheetPreview from "@/components/admin/LabourPaymentSheetPreview";
 import ListPicker from "@/components/admin/ListPicker";
 
@@ -101,7 +101,7 @@ function recompute(lines: PaymentLine[]): PaymentLine[] {
   const base = lines.map((line) => ({
     ...line,
     personNo: Number(line.personNo) || 1,
-    amount: Math.round((Number(line.workingDays) || 0) * (Number(line.ratePerDay) || 0) * 100) / 100,
+    amount: labourAmount(Number(line.workingDays) || 0, Number(line.ratePerDay) || 0),
     actualPaymentNum: Number(line.actualPayment) || 0,
   }));
   const withTotals = withRunningTotals(
@@ -385,12 +385,20 @@ export default function LabourPaymentPage() {
   }
 
   const totals = useMemo(() => {
-    const amount = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
-    const actual = lines.reduce((s, l) => s + (Number(l.actualPayment) || 0), 0);
+    const foot = labourPaymentFooterTotals(
+      lines.filter((l) => l.fullName.trim()).map((l) => ({
+        personNo: l.personNo,
+        amount: l.amount,
+        actualPayment: Number(l.actualPayment) || 0,
+        totalPaymentAmount: l.totalPaymentAmount,
+        totalPaymentDone: l.totalPaymentDone,
+        balance: l.balance,
+      })),
+    );
     return {
-      amount: Math.round(amount * 100) / 100,
-      actual: Math.round(actual * 100) / 100,
-      balance: Math.round((amount - actual) * 100) / 100,
+      amount: foot.totalPaymentAmount,
+      actual: foot.totalPaymentDone,
+      balance: foot.balance,
     };
   }, [lines]);
 

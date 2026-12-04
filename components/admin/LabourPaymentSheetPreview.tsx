@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { LabourPaymentExportLine } from "@/lib/downloadLabourPaymentExcel";
+import { labourPaymentFooterTotals } from "@/lib/labourPaymentMath";
 
 function money(value: number) {
   return Number(value || 0).toLocaleString("en-IN", {
@@ -28,13 +29,10 @@ export default function LabourPaymentSheetPreview({
   location?: string;
   lines: LabourPaymentExportLine[];
 }) {
-  let sumAmount = 0;
-  let sumDone = 0;
-  for (const line of lines) {
-    sumAmount += Number(line.amount || 0);
-    sumDone += Number(line.actualPayment || 0);
-  }
-  const sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
+  const foot = labourPaymentFooterTotals(lines);
+  const sumAmount = foot.totalPaymentAmount;
+  const sumDone = foot.totalPaymentDone;
+  const sumBalance = foot.balance;
 
   return (
     <div className="bg-white text-black border border-slate-800 p-3 sm:p-4 min-w-[1100px]">

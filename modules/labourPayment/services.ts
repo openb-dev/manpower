@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { financialYearFromMonthKey, resolveFinancialYear } from "@/lib/financialYear";
-import { withRunningTotals } from "@/lib/labourPaymentMath";
+import { labourAmount, withRunningTotals } from "@/lib/labourPaymentMath";
 import {
   assignAttendanceNameOfWork,
   listLabourAttendanceForPaymentSync,
@@ -50,7 +50,7 @@ function mapLine(row: any) {
     payingThrough: row.payingThrough || "",
     paymentMode: row.paymentMode || "",
     sortOrder: Number(row.sortOrder || 0),
-    amount: Math.round(num(row.workingDays) * num(row.ratePerDay) * 100) / 100,
+    amount: labourAmount(num(row.workingDays), num(row.ratePerDay)),
   };
 }
 

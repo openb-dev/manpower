@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { labourPaymentFooterTotals } from "@/lib/labourPaymentMath";
 
 export type LabourPaymentExportLine = {
   personNo: number;
@@ -28,6 +29,14 @@ function saveBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Export matches client Labour_Payment Excel formulas:
+ *   H = F*G (Amount)
+ *   I = H on first installment of person, else I_prev+H
+ *   L = K on first installment, else L_prev+K
+ *   M = I-L (Balance)
+ *   Footer I/L/M = last cumulative totals
+ */
 export async function downloadLabourPaymentExcel({
   companyName,
   companyAddress,
@@ -48,7 +57,6 @@ export async function downloadLabourPaymentExcel({
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
   });
 
-  // 16 cols: Employee(3) Period(2) Billing(3) Payment(5) Paying Through | Mode | Remarks
   const lastCol = 16;
   const thin = {
     top: { style: "thin" as const },
@@ -91,9 +99,7 @@ export async function downloadLabourPaymentExcel({
   ];
   sheet.mergeCells(groupRow, 1, groupRow, 3);
   sheet.mergeCells(groupRow, 4, groupRow, 5);
-  // Billing: Working Days, Rate Per Day, Amount, Total Payment Amount
   sheet.mergeCells(groupRow, 6, groupRow, 9);
-  // Payment: Date of Payment, Actual Payment Done, Total Payment Done, Balance
   sheet.mergeCells(groupRow, 10, groupRow, 13);
   for (const col of [14, 15, 16]) {
     sheet.mergeCells(groupRow, col, groupRow + 1, col);
@@ -144,30 +150,53 @@ export async function downloadLabourPaymentExcel({
     cell.border = thin;
   });
 
-  let sumAmount = 0;
-  let sumDone = 0;
+  const dataStart = 8;
+  let prevPersonNo: number | null = null;
+  let prevRow = 0;
 
-  lines.forEach((line) => {
-    sumAmount += Number(line.amount || 0);
-    sumDone += Number(line.actualPayment || 0);
-    const row = sheet.addRow([
-      line.personNo,
-      line.fullName,
-      line.designation,
-      line.fromDate,
-      line.toDate,
-      line.workingDays,
-      Number(line.ratePerDay || 0),
-      Number(line.amount || 0),
-      Number(line.totalPaymentAmount || 0),
-      line.paymentDate,
-      Number(line.actualPayment || 0),
-      Number(line.totalPaymentDone || 0),
-      Number(line.balance || 0),
-      line.payingThrough || "",
-      line.paymentMode || "",
-      line.remarks || "",
-    ]);
+  lines.forEach((line, index) => {
+    const r = dataStart + index;
+    const personNo = Number(line.personNo) || 1;
+    const isFirstOfPerson = prevPersonNo == null || personNo !== prevPersonNo;
+
+    const row = sheet.getRow(r);
+    row.getCell(1).value = personNo;
+    row.getCell(2).value = line.fullName || "";
+    row.getCell(3).value = line.designation || "";
+    row.getCell(4).value = line.fromDate || "";
+    row.getCell(5).value = line.toDate || "";
+    row.getCell(6).value = Number(line.workingDays) || 0;
+    row.getCell(7).value = Number(line.ratePerDay) || 0;
+    // Amount = Working Days × Rate Per Day (client: =IF($B="","",F*G))
+    row.getCell(8).value = {
+      formula: `IF($B${r}="","",F${r}*G${r})`,
+      result: Number(line.amount) || 0,
+    };
+    // Total Payment Amount = Amount on first installment, else prev + Amount
+    row.getCell(9).value = isFirstOfPerson
+      ? { formula: `H${r}`, result: Number(line.totalPaymentAmount) || 0 }
+      : {
+          formula: `I${prevRow}+H${r}`,
+          result: Number(line.totalPaymentAmount) || 0,
+        };
+    row.getCell(10).value = line.paymentDate || "";
+    row.getCell(11).value = Number(line.actualPayment) || 0;
+    // Total Payment Done = Actual on first, else prev + Actual
+    row.getCell(12).value = isFirstOfPerson
+      ? { formula: `K${r}`, result: Number(line.totalPaymentDone) || 0 }
+      : {
+          formula: `L${prevRow}+K${r}`,
+          result: Number(line.totalPaymentDone) || 0,
+        };
+    // Balance = Total Payment Amount − Total Payment Done
+    row.getCell(13).value = {
+      formula: `I${r}-L${r}`,
+      result: Number(line.balance) || 0,
+    };
+    row.getCell(14).value = line.payingThrough || "";
+    row.getCell(15).value = line.paymentMode || "";
+    row.getCell(16).value = line.remarks || "";
+
     row.eachCell((cell, col) => {
       cell.font = { size: 8, name: "Calibri" };
       cell.border = thin;
@@ -177,27 +206,53 @@ export async function downloadLabourPaymentExcel({
       };
       if ([7, 8, 9, 11, 12, 13].includes(col)) cell.numFmt = "#,##0.00";
     });
+
+    prevPersonNo = personNo;
+    prevRow = r;
   });
 
-  const sumBalance = Math.round((sumAmount - sumDone) * 100) / 100;
-  const footer = sheet.addRow([
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "Total =",
-    sumAmount,
-    "",
-    "",
-    sumDone,
-    sumBalance,
-    "",
-    "",
-    "",
-  ]);
+  const lastDataRow = lines.length ? dataStart + lines.length - 1 : dataStart - 1;
+  const footTotals = labourPaymentFooterTotals(lines);
+  const footerRowNum = lastDataRow + 1;
+  const footer = sheet.getRow(footerRowNum);
+  for (let c = 1; c <= 8; c++) footer.getCell(c).value = "Total =";
+  // Client sheet: footer Total Payment Amount / Done / Balance from running totals.
+  // One person → same as last I/L/M; several people → SUM of Amount / Actual (equals last-per-person sum).
+  if (lines.length) {
+    const onlyOnePerson = new Set(lines.map((l) => Number(l.personNo) || 1)).size === 1;
+    if (onlyOnePerson) {
+      footer.getCell(9).value = {
+        formula: `I${lastDataRow}`,
+        result: footTotals.totalPaymentAmount,
+      };
+      footer.getCell(12).value = {
+        formula: `L${lastDataRow}`,
+        result: footTotals.totalPaymentDone,
+      };
+      footer.getCell(13).value = {
+        formula: `M${lastDataRow}`,
+        result: footTotals.balance,
+      };
+    } else {
+      footer.getCell(9).value = {
+        formula: `SUM(H${dataStart}:H${lastDataRow})`,
+        result: footTotals.totalPaymentAmount,
+      };
+      footer.getCell(12).value = {
+        formula: `SUM(K${dataStart}:K${lastDataRow})`,
+        result: footTotals.totalPaymentDone,
+      };
+      footer.getCell(13).value = {
+        formula: `I${footerRowNum}-L${footerRowNum}`,
+        result: footTotals.balance,
+      };
+    }
+  } else {
+    footer.getCell(9).value = 0;
+    footer.getCell(12).value = 0;
+    footer.getCell(13).value = 0;
+  }
+
   footer.eachCell((cell) => {
     cell.font = { bold: true, size: 8, name: "Calibri" };
     cell.border = thin;

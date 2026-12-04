@@ -8,7 +8,7 @@ import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { formatDateDmy, maskDmyInput, parseDateValue } from "@/lib/applicantFormFields";
 import { isWorkListTrack, workListTrackLabel } from "@/lib/workList";
 import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
-import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
+import { contractsForTrack, dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { downloadWorkProgressExcel } from "@/lib/downloadWorkProgressExcel";
 import { downloadWorkProgressPdf } from "@/lib/downloadWorkProgressPdf";
 import ListPicker from "@/components/admin/ListPicker";
@@ -144,11 +144,52 @@ export default function WorkProgressPage() {
   const [note, setNote] = useState("");
 
   const companyLabel = company?.legalName || company?.shortName || "M/s N.K. Enterprise";
+  const trackContracts = useMemo(() => contractsForTrack(contracts, workTrack), [contracts, workTrack]);
   const workOptions = useMemo(
     () => workAndSiteOptions(contracts, sites, workTrack),
     [contracts, sites, workTrack],
   );
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+
+  function findContractForWork(name: string) {
+    const key = String(name || "").trim().toLowerCase();
+    if (!key) return null;
+    return (
+      trackContracts.find(
+        (c) => String(c.workName || c.clientName || "").trim().toLowerCase() === key,
+      ) || null
+    );
+  }
+
+  function progressStatusFromContract(status?: string | null) {
+    const s = String(status || "").toUpperCase();
+    if (s === "COMPLETED" || s === "CLOSED") return "Completed";
+    if (s === "AWARDED_PG") return "Awarded (PG Submitted)";
+    if (s === "TENDER_EMD") return "Pre-Contract (Tender / EMD)";
+    return "Under progress";
+  }
+
+  /** Fill header fields already recorded on Work Register for the selected work. */
+  function applyContractToProgressForm(workNameValue: string) {
+    setNameOfWork(workNameValue);
+    const c = findContractForWork(workNameValue);
+    if (!c) return;
+
+    setNameOfWork(String(c.workName || workNameValue || "").trim() || workNameValue);
+    setWorkOrderNo(c.agreementNo || "");
+    setWorkOrderDate(formatDateDmy(c.awardedDate, ""));
+    setPeriod(c.workingDays || "");
+    setDepartment(c.departmentName || "");
+    setSituation(c.workLocation || c.location || "");
+    setStipulatedStart(formatDateDmy(c.startAgreement, ""));
+    setActualStart(formatDateDmy(c.startActual, ""));
+    setStipulatedCompletion(formatDateDmy(c.completionAgreement, ""));
+    setActualCompletion(formatDateDmy(c.completionActual, ""));
+    setWorkStatus(progressStatusFromContract(c.workStatus));
+    setAgencyName(
+      c.agencyName || c.makeAgency || company?.legalName || "M/s. N.K. Enterprise",
+    );
+  }
 
   function loadData() {
     setLoading(true);
@@ -215,10 +256,7 @@ export default function WorkProgressPage() {
   function openNew() {
     resetForm();
     if (filterNameOfWork.trim()) {
-      setNameOfWork(filterNameOfWork);
-      const match = workOptions.find((o) => o.value === filterNameOfWork);
-      if (match?.department) setDepartment(match.department);
-      if (match?.location) setSituation(match.location);
+      applyContractToProgressForm(filterNameOfWork);
     }
     setShowModal(true);
   }
@@ -732,7 +770,7 @@ export default function WorkProgressPage() {
                       value={nameOfWork}
                       options={workOptions}
                       placeholder="Select name of work"
-                      onChange={setNameOfWork}
+                      onChange={applyContractToProgressForm}
                       emptyHint={
                         trackLabel
                           ? `No ${trackLabel} works yet — add in Work Register.`

@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   Briefcase,
   ListTree,
+  Landmark,
   Contact,
   Receipt,
   ShoppingBag,
@@ -61,6 +62,7 @@ export default function DashboardPage() {
     { href: `/${companySlug}/attendance`, label: "Attendance", note: "Daily muster and wages", icon: CalendarCheck },
   ];
   const officeLinks = [
+    { href: `/${companySlug}/emd-register`, label: "EMD Register", note: "Pre-contract earnest money — issue, maturity, release", icon: Landmark },
     { href: `/${companySlug}/work-list`, label: "Work Index", note: "Manpower / Construction / Supply → register, progress, expenditure", icon: ListTree },
     { href: `/${companySlug}/clients`, label: "Clients Details", note: "Department officers, contacts, emails, addresses", icon: Contact },
     { href: `/${companySlug}/accounts`, label: "Bills", note: "GeM tax invoice / wage bill", icon: Receipt },

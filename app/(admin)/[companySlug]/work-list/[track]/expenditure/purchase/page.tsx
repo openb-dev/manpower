@@ -50,9 +50,9 @@ const DEFAULT_ADDRESS =
 
 const GST_RATE_OPTIONS = [
   { value: "NIL", label: "Nil" },
-  { value: "5", label: "5%" },
-  { value: "12", label: "12%" },
   { value: "18", label: "18%" },
+  { value: "12", label: "12%" },
+  { value: "5", label: "5%" },
 ] as const;
 
 const cell =
@@ -185,31 +185,6 @@ function paymentLabel(value: string) {
   if (v === "UPI") return "UPI";
   if (v === "CASH") return "Cash";
   return value || "";
-}
-
-function RateSelect({
-  value,
-  onChange,
-  onBlur,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  onBlur?: () => void;
-}) {
-  return (
-    <select
-      value={value || "NIL"}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={onBlur}
-      className={`${cell} cursor-pointer`}
-    >
-      {GST_RATE_OPTIONS.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  );
 }
 
 export default function ItemPurchasePage() {
@@ -520,9 +495,9 @@ export default function ItemPurchasePage() {
         <h1 className="text-xl font-black text-slate-900 mt-2 tracking-tight">{companyName}</h1>
         <p className="text-[11px] text-slate-500 max-w-3xl leading-snug">{companyAddress}</p>
         <p className="text-sm text-slate-500 mt-1">
-          Excel sheet only. Type shop / bill / payment / delivery charge / CGST% / SGST% on{" "}
-          <span className="font-semibold">SL No. 1</span> once (rates: Nil, 5%, 12%, 18%). Other lines leave those
-          columns blank. <span className="font-semibold">New bill</span> opens a fresh sheet.
+          Excel sheet only. Type shop / bill / payment / delivery charge on{" "}
+          <span className="font-semibold">SL No. 1</span> once. Set CGST / SGST rates in the totals rows below
+          (Nil, 18%, 12%, 5%). <span className="font-semibold">New bill</span> opens a fresh sheet.
         </p>
       </div>
 
@@ -649,7 +624,7 @@ export default function ItemPurchasePage() {
           </section>
 
           <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
-            <table className="min-w-[1900px] w-full text-[10px] text-slate-800 border-collapse">
+            <table className="min-w-[1720px] w-full text-[10px] text-slate-800 border-collapse">
               <thead>
                 <tr className="bg-slate-100">
                   <th className="border border-slate-400 p-1.5 text-center min-w-[44px]">SL No.</th>
@@ -672,8 +647,6 @@ export default function ItemPurchasePage() {
                     <div className="font-normal text-[9px] text-slate-500">(Name of Person)</div>
                   </th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[100px]">Delivery Charges</th>
-                  <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">CGST %</th>
-                  <th className="border border-slate-400 p-1.5 text-center min-w-[88px]">SGST %</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[180px]">Name Of Work</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[120px]">Delivery Place</th>
                   <th className="border border-slate-400 p-1.5 text-center min-w-[96px]">Delivery Date</th>
@@ -749,17 +722,12 @@ export default function ItemPurchasePage() {
                       </td>
                       <td className="border border-slate-400 p-0.5">
                         {isFirst ? (
-                          <ListPicker
+                          <input
                             value={row.purchaseLocation}
-                            options={siteOptions}
+                            onChange={(e) => patchCommon({ purchaseLocation: e.target.value })}
+                            onBlur={persistCommonFields}
                             placeholder="Location"
-                            onChange={(value) => {
-                              patchCommon({ purchaseLocation: value });
-                              persistCommonFields();
-                            }}
-                            emptyHint="No sites"
-                            allowCustom
-                            customPlaceholder="Type location"
+                            className={cell}
                           />
                         ) : null}
                       </td>
@@ -834,28 +802,6 @@ export default function ItemPurchasePage() {
                         ) : null}
                       </td>
                       <td className="border border-slate-400 p-0.5">
-                        {isFirst ? (
-                          <RateSelect
-                            value={row.cgstRate}
-                            onChange={(value) => {
-                              patchCommon({ cgstRate: value });
-                              persistCommonFields();
-                            }}
-                          />
-                        ) : null}
-                      </td>
-                      <td className="border border-slate-400 p-0.5">
-                        {isFirst ? (
-                          <RateSelect
-                            value={row.sgstRate}
-                            onChange={(value) => {
-                              patchCommon({ sgstRate: value });
-                              persistCommonFields();
-                            }}
-                          />
-                        ) : null}
-                      </td>
-                      <td className="border border-slate-400 p-0.5">
                         <ListPicker
                           value={row.nameOfWork}
                           options={workOptions}
@@ -924,35 +870,71 @@ export default function ItemPurchasePage() {
                     Items Total=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(itemsTotal)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={15} />
+                  <td className="border border-slate-400 p-1.5" colSpan={13} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     Delivery Charges=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(deliveryCharge)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={15} />
+                  <td className="border border-slate-400 p-1.5" colSpan={13} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
-                    CGST ({common.cgstRate === "NIL" ? "Nil" : `${common.cgstRate}%`})=
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      CGST (
+                      <select
+                        value={common.cgstRate || "NIL"}
+                        onChange={(e) => {
+                          patchCommon({ cgstRate: e.target.value });
+                          persistCommonFields();
+                        }}
+                        className="h-7 min-w-[72px] rounded border border-slate-300 bg-white px-1.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-400"
+                        aria-label="CGST %"
+                      >
+                        {GST_RATE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      )=
+                    </span>
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(cgstAmt)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={15} />
+                  <td className="border border-slate-400 p-1.5" colSpan={13} />
                 </tr>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
-                    SGST ({common.sgstRate === "NIL" ? "Nil" : `${common.sgstRate}%`})=
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      SGST (
+                      <select
+                        value={common.sgstRate || "NIL"}
+                        onChange={(e) => {
+                          patchCommon({ sgstRate: e.target.value });
+                          persistCommonFields();
+                        }}
+                        className="h-7 min-w-[72px] rounded border border-slate-300 bg-white px-1.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-400"
+                        aria-label="SGST %"
+                      >
+                        {GST_RATE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      )=
+                    </span>
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(sgstAmt)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={15} />
+                  <td className="border border-slate-400 p-1.5" colSpan={13} />
                 </tr>
                 <tr className="bg-amber-50 font-bold">
                   <td className="border border-slate-400 p-1.5 text-right" colSpan={5}>
                     Grand Total=
                   </td>
                   <td className="border border-slate-400 p-1.5 text-right font-mono">{moneyText(grandTotal)}</td>
-                  <td className="border border-slate-400 p-1.5" colSpan={15} />
+                  <td className="border border-slate-400 p-1.5" colSpan={13} />
                 </tr>
               </tbody>
             </table>

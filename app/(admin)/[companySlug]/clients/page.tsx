@@ -130,7 +130,8 @@ export default function ClientsDetailsPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">CLIENTS DETAILS</h1>
           <p className="text-sm text-slate-500">
-            Department officers, contact numbers, emails and office addresses — same columns as the client sheet.
+            Client names A–Z with continuous Sl. No.; mobile numbers against each name. Duplicates are removed.
+            Other columns match the client sheet.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

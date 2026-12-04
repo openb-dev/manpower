@@ -14,6 +14,7 @@ import {
   Wallet,
   BarChart3,
   ListTree,
+  Landmark,
   Contact,
   ExternalLink,
   Menu,
@@ -64,6 +65,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
   ].filter((link) => canAccessModule(user.role, link.module));
 
   const businessLinks = [
+    { href: `/${slug}/emd-register`, label: "EMD Register", icon: Landmark, module: "emd-register" as OfficeModule },
     { href: `/${slug}/work-list`, label: "Work Index", icon: ListTree, module: "work-list" as OfficeModule },
     { href: `/${slug}/clients`, label: "Clients Details", icon: Contact, module: "clients" as OfficeModule },
     { href: `/${slug}/accounts`, label: "Bills", icon: Receipt, module: "accounts" as OfficeModule },

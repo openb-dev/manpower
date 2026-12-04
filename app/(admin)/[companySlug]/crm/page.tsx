@@ -16,15 +16,6 @@ import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import ListPicker from "@/components/admin/ListPicker";
 import { formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
 import {
-  downloadEmdRegisterExcel,
-  emdIssueDdNo as emdDdOf,
-  emdIssueFdNo as emdFdOf,
-  emdMaturityDdNo as emdMatDdOf,
-  emdMaturityFdNo as emdMatFdOf,
-  emdReleaseDdNo as emdRelDdOf,
-  emdReleaseFdNo as emdRelFdOf,
-} from "@/lib/downloadEmdRegisterExcel";
-import {
   downloadPgRegisterExcel,
   pgIssueBgNo as issueBgNoOf,
   pgIssueFdNo as issueFdNoOf,
@@ -43,13 +34,11 @@ import {
   type WorkPaymentLine,
 } from "@/lib/downloadWorkRegisterExcel";
 import {
-  downloadEmdRegisterPdf,
   downloadPgRegisterPdf,
   downloadWorkRegisterPdf,
 } from "@/lib/downloadRegisterPdf";
 import {
   FileSpreadsheet,
-  Landmark,
   Shield,
   ClipboardList,
   Search,
@@ -108,14 +97,12 @@ const WORK_HEADER_FIELDS: Array<{ no: number; label: string; key: string; type: 
   { no: 7, label: "Working Period", key: "workingDays", type: "text" },
   { no: 8, label: "Tender Amount", key: "tenderAmount", type: "number" },
   { no: 9, label: "Estimate Cost", key: "estimateCost", type: "number" },
-  { no: 10, label: "EMD Amount", key: "emdAmount", type: "number" },
-  { no: 11, label: "EMD Date", key: "emdDate", type: "date" },
-  { no: 12, label: "P.G. Amount", key: "pgAmount", type: "number" },
-  { no: 13, label: "P.G. Date", key: "pgDate", type: "date" },
-  { no: 14, label: "As Per Agmt.", key: "startAgreement", type: "date" },
-  { no: 15, label: "As Per Actual", key: "startActual", type: "date" },
-  { no: 16, label: "As Per Agmt.", key: "completionAgreement", type: "date" },
-  { no: 17, label: "As Per Actual", key: "completionActual", type: "date" },
+  { no: 10, label: "P.G. Amount", key: "pgAmount", type: "number" },
+  { no: 11, label: "P.G. Date", key: "pgDate", type: "date" },
+  { no: 12, label: "As Per Agmt.", key: "startAgreement", type: "date" },
+  { no: 13, label: "As Per Actual", key: "startActual", type: "date" },
+  { no: 14, label: "As Per Agmt.", key: "completionAgreement", type: "date" },
+  { no: 15, label: "As Per Actual", key: "completionActual", type: "date" },
 ];
 
 const SHEET_INPUT =
@@ -157,8 +144,8 @@ function onSheetKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
   moveSheetFocus(e.currentTarget, target, e.key === "ArrowLeft" ? -1 : 1);
 }
 
-type ModalSection = "PRE" | "GENERAL" | "EMD" | "PG";
-const REGISTER_STEPS: ModalSection[] = ["PRE", "GENERAL", "EMD", "PG"];
+type ModalSection = "PRE" | "GENERAL" | "PG";
+const REGISTER_STEPS: ModalSection[] = ["PRE", "GENERAL", "PG"];
 
 function DateTextInput({
   value,
@@ -207,23 +194,6 @@ function SheetCell({
   }
   return <input type={type} value={value} onChange={(e) => onChange(e.target.value)} className={SHEET_INPUT} />;
 }
-
-const EMD_STATUS_OPTIONS = [
-  { value: "SUBMITTED", label: "Submitted with Bid" },
-  { value: "ACTIVE", label: "Active / Under Evaluation" },
-  { value: "REFUNDED", label: "Refunded to Firm" },
-  { value: "ADJUSTED_TO_PG", label: "Adjusted towards PG" },
-  { value: "ADJUSTED_TO_SD", label: "Adjusted towards SD" },
-  { value: "FORFEITED", label: "Forfeited" },
-];
-
-const EMD_MODE_OPTIONS = [
-  { value: "DEMAND_DRAFT", label: "Demand Draft (DD)" },
-  { value: "FDR", label: "Fixed Deposit Receipt (FDR)" },
-  { value: "BANK_GUARANTEE", label: "Bank Guarantee (BG)" },
-  { value: "ONLINE", label: "Online / RTGS / NEFT" },
-  { value: "CHALLAN", label: "Treasury Challan" },
-];
 
 const PG_STATUS_OPTIONS = [
   { value: "SUBMITTED", label: "Submitted to Client" },
@@ -403,7 +373,7 @@ export default function CrmPage() {
   const [loading, setLoading] = useState(true);
 
   // Active View Tab
-  const [activeTab, setActiveTab] = useState<"WORK_REGISTER" | "EMD_REGISTER" | "PG_REGISTER">("WORK_REGISTER");
+  const [activeTab, setActiveTab] = useState<"WORK_REGISTER" | "PG_REGISTER">("WORK_REGISTER");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -714,7 +684,7 @@ export default function CrmPage() {
   function openEditModal(c: Contract) {
     setEditingId(c.id);
     // Start on Client & Location so Name Of Work is easy to edit (also on Work Register sheet).
-    setModalSection(activeTab === "EMD_REGISTER" ? "EMD" : activeTab === "PG_REGISTER" ? "PG" : "PRE");
+    setModalSection(activeTab === "PG_REGISTER" ? "PG" : "PRE");
 
     setClientName(c.clientName || "");
     setLocationName(c.workLocation || "");
@@ -1025,15 +995,6 @@ export default function CrmPage() {
     });
   }, [contracts, searchQuery, statusFilter, typeFilter, trackContractType, siteFilter, workNameFilter]);
 
-  const emdRows = useMemo(() => {
-    return filteredContracts
-      .filter((c) => c.emdAmount || c.tenderNo || c.emdInstrumentNo || c.emdFdNo)
-      .slice()
-      .sort((a, b) =>
-        String(a.emdDate || a.createdAt || "").localeCompare(String(b.emdDate || b.createdAt || "")),
-      );
-  }, [filteredContracts]);
-
   const pgRows = useMemo(() => {
     return filteredContracts
       .filter((c) => c.pgAmount || c.pgInstrumentNo || c.pgFdNo || c.pgBgNo || c.pgMode)
@@ -1136,9 +1097,6 @@ export default function CrmPage() {
 
   // Totals for KPIs (respect track / kind-of-work filter)
   const totalTenderValue = filteredContracts.reduce((acc, c) => acc + Number(c.tenderAmount || 0), 0);
-  const totalEmdLocked = filteredContracts
-    .filter((c) => c.emdStatus === "ACTIVE" || c.emdStatus === "SUBMITTED")
-    .reduce((acc, c) => acc + Number(c.emdAmount || 0), 0);
   const totalPgActive = filteredContracts
     .filter((c) => c.pgStatus === "ACTIVE" || c.pgStatus === "SUBMITTED")
     .reduce((acc, c) => acc + Number(c.pgAmount || 0), 0);
@@ -1161,26 +1119,6 @@ export default function CrmPage() {
         return <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">Closed</span>;
       default:
         return <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">{st}</span>;
-    }
-  }
-
-  function renderEmdStatusBadge(st: string | null) {
-    if (!st) return <span className="text-slate-400 text-xs">—</span>;
-    switch (st) {
-      case "SUBMITTED":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200">EMD Submitted</span>;
-      case "ACTIVE":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-50 text-blue-700 border border-blue-200">EMD Active</span>;
-      case "REFUNDED":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">EMD Refunded</span>;
-      case "ADJUSTED_TO_PG":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-purple-50 text-purple-700 border border-purple-200">Adjusted to PG</span>;
-      case "ADJUSTED_TO_SD":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Adjusted to SD</span>;
-      case "FORFEITED":
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-50 text-red-700 border border-red-200">Forfeited</span>;
-      default:
-        return <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-600">{st}</span>;
     }
   }
 
@@ -1299,7 +1237,7 @@ export default function CrmPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Works</div>
           <div className="text-2xl font-black text-slate-900 mt-0.5">{filteredContracts.length}</div>
@@ -1314,14 +1252,6 @@ export default function CrmPage() {
             ₹{totalTenderValue.toLocaleString("en-IN")}
           </div>
           <div className="text-[10px] text-slate-500 mt-1">Sanctioned allocation</div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">EMD Locked</div>
-          <div className="text-xl font-black text-amber-700 mt-0.5">
-            ₹{totalEmdLocked.toLocaleString("en-IN")}
-          </div>
-          <div className="text-[10px] text-slate-500 mt-1">Pre-contract bids</div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
@@ -1366,21 +1296,6 @@ export default function CrmPage() {
               <span>Full Work Register & Ledger</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 font-mono font-bold">
                 {filteredContracts.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("EMD_REGISTER")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTab === "EMD_REGISTER"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-              <span>Pre-Contract: EMD Register</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 font-mono font-bold">
-                {emdRows.length}
               </span>
             </button>
 
@@ -1513,7 +1428,7 @@ export default function CrmPage() {
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     {registerViewMode === "summary"
-                      ? "Summary view through Tender Amount. Switch to Full sheet for EMD, PG, bills and the rest."
+                      ? "Summary view through Tender Amount. Switch to Full sheet for PG, bills and the rest."
                       : "Full office Work Register columns. Tick rows, then download Excel or PDF."}
                   </p>
                 </div>
@@ -1676,7 +1591,6 @@ export default function CrmPage() {
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Working Period</th>
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Tender Amount</th>
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle whitespace-nowrap">Estimate Cost</th>
-                        <th colSpan={2} className="border border-slate-300 p-1 text-center">Earnest Money Deposit</th>
                         <th colSpan={2} className="border border-slate-300 p-1 text-center">Performance Guarantee</th>
                         <th colSpan={2} className="border border-slate-300 p-1 text-center">Date of Start</th>
                         <th colSpan={2} className="border border-slate-300 p-1 text-center">Date Of Completion</th>
@@ -1689,8 +1603,6 @@ export default function CrmPage() {
                         <th rowSpan={2} className="border border-slate-300 p-1 text-center align-middle">Edit</th>
                       </tr>
                       <tr>
-                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Amount</th>
-                        <th className="border border-slate-300 p-1 text-center whitespace-nowrap">EMD Date</th>
                         <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Amount</th>
                         <th className="border border-slate-300 p-1 text-center whitespace-nowrap">P.G. Date</th>
                         <th className="border border-slate-300 p-1 text-center whitespace-nowrap">As Per Agmt.</th>
@@ -1733,7 +1645,7 @@ export default function CrmPage() {
                           <React.Fragment key={c.id}>
                             {showGroup ? (
                               <tr className="bg-indigo-50">
-                                <td colSpan={44} className="border border-slate-300 p-1.5 font-black text-slate-900">
+                                <td colSpan={42} className="border border-slate-300 p-1.5 font-black text-slate-900">
                                   {[c.clientName, c.workLocation].filter(Boolean).join(" · ") || "Work"}
                                 </td>
                               </tr>
@@ -1759,8 +1671,6 @@ export default function CrmPage() {
                                     <td className="border border-slate-300 p-1 align-top" rowSpan={lines.length}>{c.workingDays || "—"}</td>
                                     <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.tenderAmount)}</td>
                                     <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.estimateCost)}</td>
-                                    <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.emdAmount)}</td>
-                                    <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.emdDate ? formatDateDmy(c.emdDate) : "—"}</td>
                                     <td className="border border-slate-300 p-1 text-right font-mono align-top" rowSpan={lines.length}>{moneyCell(c.pgAmount)}</td>
                                     <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.pgDate ? formatDateDmy(c.pgDate) : "—"}</td>
                                     <td className="border border-slate-300 p-1 whitespace-nowrap align-top" rowSpan={lines.length}>{c.startAgreement ? formatDateDmy(c.startAgreement) : "—"}</td>
@@ -1834,135 +1744,7 @@ export default function CrmPage() {
             </div>
           )}
 
-          {/* TAB 2: PRE-CONTRACT EMD REGISTER */}
-          {activeTab === "EMD_REGISTER" && (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="px-5 py-3.5 bg-amber-50/60 border-b border-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-black text-center sm:text-left text-slate-900">
-                    EMD Register ( {company?.legalName || company?.shortName || "M/s N.K. Enterprise"} )
-                  </h3>
-                  <p className="text-[11px] text-amber-800">
-                    Same 24 columns as the office EMD Register: issue, maturity and release with FD No. and DD No.
-                  </p>
-                </div>
-                {registerDownloadBar(
-                  emdRows,
-                  (rows) => downloadEmdRegisterExcel({ companyName: companyLabel, rows }),
-                  (rows) => downloadEmdRegisterPdf({ companyName: companyLabel, rows }),
-                )}
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-[2400px] w-max text-left text-[10px] text-slate-800 border-collapse">
-                  <thead className="bg-slate-100 text-slate-800 font-bold">
-                    <tr>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle w-8">
-                        <input
-                          type="checkbox"
-                          checked={allRowsSelected(emdRows)}
-                          onChange={() => toggleAllRows(emdRows)}
-                          aria-label={allRowsSelected(emdRows) ? "Deselect all" : "Select all"}
-                        />
-                      </th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle whitespace-nowrap">SL NO.</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle whitespace-nowrap">Reg Sl No</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Department / Division</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">NIT No.</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle min-w-[180px]">Name of Work</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Estimate Cost</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Tender Amount</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Favouring</th>
-                      <th colSpan={5} className="border border-slate-300 p-1.5 text-center">EMD issue Details</th>
-                      <th colSpan={4} className="border border-slate-300 p-1.5 text-center">EMD Maturity details<br />(As per Agreement)</th>
-                      <th colSpan={4} className="border border-slate-300 p-1.5 text-center">EMD Release details<br />(As per Actual)</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Make Agency</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Applicant Agency</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Remark/Status</th>
-                      <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Edit</th>
-                    </tr>
-                    <tr>
-                      <th className="border border-slate-300 p-1.5 text-center">FD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">DD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Date</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Amount</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Bank Name</th>
-                      <th className="border border-slate-300 p-1.5 text-center">FD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">DD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Date</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Amount</th>
-                      <th className="border border-slate-300 p-1.5 text-center">FD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">DD No.</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Date</th>
-                      <th className="border border-slate-300 p-1.5 text-center">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {emdRows.map((c, index) => (
-                      <tr key={c.id} className="hover:bg-amber-50/40">
-                        <td className="border border-slate-300 p-1.5 text-center">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(c.id)}
-                            onChange={() => toggleRow(c.id)}
-                            aria-label={`Select ${c.workName || "EMD"}`}
-                          />
-                        </td>
-                        <td className="border border-slate-300 p-1.5 text-center font-mono">{index + 1}</td>
-                        <td className="border border-slate-300 p-1.5 text-center font-mono">{c.emdRegdSerialNo || "—"}</td>
-                        <td className="border border-slate-300 p-1.5">{c.departmentName || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{c.tenderNo || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 min-w-[180px]">{c.workName || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.estimateCost)}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.tenderAmount)}</td>
-                        <td className="border border-slate-300 p-1.5">{c.favouring || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdFdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdDdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 whitespace-nowrap">{c.emdDate ? formatDateDmy(c.emdDate) : "—"}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.emdAmount)}</td>
-                        <td className="border border-slate-300 p-1.5">{c.emdBankName || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdMatFdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdMatDdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 whitespace-nowrap">{c.emdMaturityDate ? formatDateDmy(c.emdMaturityDate) : "—"}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.emdMaturityAmount)}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdRelFdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 font-mono">{emdRelDdOf(c) || "—"}</td>
-                        <td className="border border-slate-300 p-1.5 whitespace-nowrap">{c.emdRefundDate ? formatDateDmy(c.emdRefundDate) : "—"}</td>
-                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.emdReleaseAmount)}</td>
-                        <td className="border border-slate-300 p-1.5">{c.makeAgency || c.agencyName || "—"}</td>
-                        <td className="border border-slate-300 p-1.5">{c.applicantAgency || c.applicantAccount || "—"}</td>
-                        <td className="border border-slate-300 p-1.5">
-                          {c.emdRemark || c.remarks || (c.emdStatus ? c.emdStatus.replace(/_/g, " ") : "—")}
-                        </td>
-                        <td className="border border-slate-300 p-1.5 text-center whitespace-nowrap">
-                          <button
-                            onClick={() => openEditModal(c)}
-                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-[11px] transition"
-                          >
-                            Edit
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {(() => {
-                      const total = emdRows.reduce((sum, c) => sum + Number(c.emdAmount || 0), 0);
-                      return (
-                        <tr className="bg-slate-50 font-bold">
-                          <td className="border border-slate-300 p-1.5" colSpan={12}>
-                            Total Amount =
-                          </td>
-                          <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(total)}</td>
-                          <td className="border border-slate-300 p-1.5" colSpan={13} />
-                        </tr>
-                      );
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: POST-AWARD PG REGISTER */}
+          {/* TAB: POST-AWARD PG REGISTER */}
           {activeTab === "PG_REGISTER" && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="px-5 py-3.5 bg-purple-50/60 border-b border-purple-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2128,24 +1910,13 @@ export default function CrmPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setModalSection("EMD")}
-                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition ${
-                  modalSection === "EMD" ? "bg-white text-amber-700 shadow-sm" : "hover:text-slate-900"
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  3. <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> EMD Register
-                </span>
-              </button>
-              <button
-                type="button"
                 onClick={() => setModalSection("PG")}
                 className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition ${
                   modalSection === "PG" ? "bg-white text-purple-700 shadow-sm" : "hover:text-slate-900"
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  4. <Shield className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> PG Register
+                  3. <Shield className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> PG Register
                 </span>
               </button>
             </div>
@@ -2238,8 +2009,6 @@ export default function CrmPage() {
                       workingDays,
                       tenderAmount,
                       estimateCost,
-                      emdAmount,
-                      emdDate,
                       pgAmount,
                       pgDate,
                       startAgreement,
@@ -2256,8 +2025,6 @@ export default function CrmPage() {
                       workingDays: setWorkingDays,
                       tenderAmount: setTenderAmount,
                       estimateCost: setEstimateCost,
-                      emdAmount: setEmdAmount,
-                      emdDate: setEmdDate,
                       pgAmount: setPgAmount,
                       pgDate: setPgDate,
                       startAgreement: setStartAgreement,
@@ -2280,7 +2047,6 @@ export default function CrmPage() {
                                   <div>{field.label}</div>
                                 </th>
                               ))}
-                              <th colSpan={2} className="border border-slate-400 p-1 text-center">Earnest Money Deposit</th>
                               <th colSpan={2} className="border border-slate-400 p-1 text-center">Performance Guarantee</th>
                               <th colSpan={2} className="border border-slate-400 p-1 text-center">Date of Start</th>
                               <th colSpan={2} className="border border-slate-400 p-1 text-center">Date Of Completion</th>
@@ -2419,96 +2185,6 @@ export default function CrmPage() {
                       </div>
                     );
                   })()}
-                </div>
-              )}
-
-              {/* SECTION 2: EMD REGISTER */}
-              {modalSection === "EMD" && (
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-amber-900">EMD Register</h3>
-                      <p className="text-xs text-amber-700">
-                        Scroll sideways like Excel. Same 24 columns as the office EMD Register.
-                      </p>
-                    </div>
-                    <div className="text-[11px] text-slate-600">
-                      {[clientName, locationName].filter(Boolean).join(" · ") || "Client & location not filled yet"}
-                    </div>
-                  </div>
-                  <div onKeyDown={onSheetKeyDown} className="overflow-x-auto border border-slate-400 bg-white">
-                    <table className="min-w-[2400px] w-max text-[10px] text-slate-800 border-collapse">
-                      <thead className="bg-slate-100 font-bold">
-                        <tr>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[56px]">SL NO.</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[72px]">Reg Sl No</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[120px]">Department / Division</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[100px]">NIT No.</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[180px]">Name of Work</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[88px]">Estimate Cost</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[88px]">Tender Amount</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[100px]">Favouring</th>
-                          <th colSpan={5} className="border border-slate-400 p-1 text-center">EMD issue Details</th>
-                          <th colSpan={4} className="border border-slate-400 p-1 text-center">EMD Maturity details<br />(As per Agreement)</th>
-                          <th colSpan={4} className="border border-slate-400 p-1 text-center">EMD Release details<br />(As per Actual)</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[100px]">Make Agency</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[100px]">Applicant Agency</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[120px]">Remark/Status</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[120px]">EMD Current Status</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[88px]">Tender Opening Date</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[72px]">EMD % of Tender</th>
-                          <th rowSpan={2} className="border border-slate-400 p-1 text-center align-middle min-w-[120px]">EMD Mode</th>
-                        </tr>
-                        <tr>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">FD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">DD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Date</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Amount</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[100px]">Bank Name</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">FD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">DD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Date</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Amount</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">FD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">DD No.</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Date</th>
-                          <th className="border border-slate-400 p-1 text-center min-w-[88px]">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr className="hover:bg-amber-50/40">
-                          <td className="border border-slate-400 p-0 text-center font-mono bg-slate-50">{editingId ? "—" : ""}</td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdRegdSerialNo} onChange={setEmdRegdSerialNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={departmentName} onChange={setDepartmentName} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={tenderNo} onChange={setTenderNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={workName} onChange={setWorkName} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={estimateCost} onChange={setEstimateCost} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={tenderAmount} onChange={setTenderAmount} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={favouring} onChange={setFavouring} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdFdNo} onChange={setEmdFdNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdInstrumentNo} onChange={setEmdInstrumentNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="date" value={emdDate} onChange={setEmdDate} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={emdAmount} onChange={setEmdAmount} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdBankName} onChange={setEmdBankName} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdMaturityFdNo} onChange={setEmdMaturityFdNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdMaturityInstrumentNo} onChange={setEmdMaturityInstrumentNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="date" value={emdMaturityDate} onChange={setEmdMaturityDate} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={emdMaturityAmount} onChange={setEmdMaturityAmount} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdReleaseFdNo} onChange={setEmdReleaseFdNo} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdRefundRef} onChange={setEmdRefundRef} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="date" value={emdRefundDate} onChange={setEmdRefundDate} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={emdReleaseAmount} onChange={setEmdReleaseAmount} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={makeAgency} onChange={setMakeAgency} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={applicantAgency} onChange={setApplicantAgency} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell value={emdRemark} onChange={setEmdRemark} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="select" value={emdStatus} onChange={setEmdStatus} options={EMD_STATUS_OPTIONS} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="date" value={tenderOpening} onChange={setTenderOpening} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="number" value={emdPercent} onChange={handleEmdPercentChange} /></td>
-                          <td className="border border-slate-400 p-0"><SheetCell type="select" value={emdMode} onChange={setEmdMode} options={EMD_MODE_OPTIONS} /></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               )}
 
@@ -2755,60 +2431,13 @@ export default function CrmPage() {
                 </div>
               </div>
 
-              {/* Two-Column Stage Cards: EMD vs PG */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* EMD Stage Card */}
-                <div className="border border-amber-200 rounded-xl p-4 bg-amber-50/40 space-y-2 text-xs">
-                  <div className="flex items-center justify-between border-b border-amber-200 pb-1.5">
-                    <span className="font-black text-amber-900 uppercase tracking-wider text-[11px]">
-                      Stage I: Pre-Contract EMD
-                    </span>
-                    {renderEmdStatusBadge(viewingContract.emdStatus)}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-[11px]">
-                    <div>
-                      <span className="text-slate-500 block">Tender / NIT No:</span>
-                      <span className="font-mono font-bold text-slate-800">{viewingContract.tenderNo || "—"}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">Opening Date:</span>
-                      <span className="font-medium text-slate-800">
-                        {formatDateDmy(viewingContract.tenderOpening)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">EMD Amount:</span>
-                      <span className="font-mono font-black text-amber-900 text-sm">
-                        ₹{viewingContract.emdAmount ? Number(viewingContract.emdAmount).toLocaleString("en-IN") : "—"}
-                        {viewingContract.emdPercent && ` (${viewingContract.emdPercent}%)`}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">EMD Mode:</span>
-                      <span className="font-semibold text-slate-800">{viewingContract.emdMode || "—"}</span>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="text-slate-500 block">Instrument / DD No:</span>
-                      <span className="font-mono text-slate-800">{viewingContract.emdInstrumentNo || "—"}</span>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="text-slate-500 block">Bank & Branch:</span>
-                      <span className="text-slate-800">{viewingContract.emdBankName || "—"}</span>
-                    </div>
-                    {viewingContract.emdRefundDate && (
-                      <div className="col-span-2 pt-1 border-t border-amber-200/60 text-emerald-800">
-                        Refunded: {formatDateDmy(viewingContract.emdRefundDate)} ({viewingContract.emdRefundRef})
-                      </div>
-                    )}
-                  </div>
-                </div>
-
+              {/* PG Stage */}
+              <div className="grid grid-cols-1 gap-4">
                 {/* PG Stage Card */}
                 <div className="border border-purple-200 rounded-xl p-4 bg-purple-50/40 space-y-2 text-xs">
                   <div className="flex items-center justify-between border-b border-purple-200 pb-1.5">
                     <span className="font-black text-purple-900 uppercase tracking-wider text-[11px]">
-                      Stage II: Performance Guarantee (PG)
+                      Performance Guarantee (PG)
                     </span>
                     {renderPgStatusBadge(viewingContract.pgStatus)}
                   </div>

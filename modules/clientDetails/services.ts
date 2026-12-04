@@ -22,12 +22,200 @@ function mapRow(row: any) {
   };
 }
 
+function normText(value: unknown) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function digits(value: unknown) {
+  return String(value || "").replace(/\D/g, "").slice(-10);
+}
+
+/** Client display name for A–Z order: officer, else department. */
+function clientSortName(row: { officerName?: string; departmentName?: string }) {
+  return String(row.officerName || row.departmentName || "").trim();
+}
+
+function filledScore(row: Record<string, unknown>) {
+  const keys = [
+    "departmentName",
+    "officerName",
+    "designation",
+    "contactOfficial",
+    "contactPersonal",
+    "whatsappNumber",
+    "emailOfficial",
+    "emailPersonal",
+    "websiteLink",
+    "officeAddress",
+    "location",
+    "remarks",
+  ];
+  return keys.reduce((n, k) => n + (String(row[k] || "").trim() ? 1 : 0), 0);
+}
+
+function pickRicher(a: any, b: any) {
+  const scoreA = filledScore(a);
+  const scoreB = filledScore(b);
+  if (scoreB > scoreA) return { keep: b, drop: a };
+  if (scoreA > scoreB) return { keep: a, drop: b };
+  const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+  const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+  return timeB >= timeA ? { keep: b, drop: a } : { keep: a, drop: b };
+}
+
+function mergeInto(keep: any, drop: any) {
+  const fields = [
+    "departmentName",
+    "officerName",
+    "designation",
+    "contactOfficial",
+    "contactPersonal",
+    "whatsappNumber",
+    "emailOfficial",
+    "emailPersonal",
+    "websiteLink",
+    "officeAddress",
+    "location",
+    "remarks",
+  ] as const;
+  const merged = { ...keep };
+  for (const key of fields) {
+    if (!String(merged[key] || "").trim() && String(drop[key] || "").trim()) {
+      merged[key] = drop[key];
+    }
+  }
+  return merged;
+}
+
+/** Same person: matching name + matching mobile (or both with no mobile and same department). */
+function duplicateKey(row: {
+  officerName?: string;
+  departmentName?: string;
+  contactOfficial?: string;
+  contactPersonal?: string;
+  whatsappNumber?: string;
+}) {
+  const name = normText(row.officerName) || normText(row.departmentName);
+  const dept = normText(row.departmentName);
+  const mobile =
+    digits(row.contactPersonal) || digits(row.contactOfficial) || digits(row.whatsappNumber);
+  if (!name) return "";
+  if (mobile) return `n:${name}|m:${mobile}`;
+  return `n:${name}|d:${dept}|m:`;
+}
+
+function sortClientRows<T extends { officerName?: string; departmentName?: string }>(rows: T[]) {
+  return rows.slice().sort((a, b) => {
+    const nameCmp = clientSortName(a).localeCompare(clientSortName(b), "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    if (nameCmp !== 0) return nameCmp;
+    const deptCmp = String(a.departmentName || "").localeCompare(String(b.departmentName || ""), "en", {
+      sensitivity: "base",
+    });
+    if (deptCmp !== 0) return deptCmp;
+    return String(a.officerName || "").localeCompare(String(b.officerName || ""), "en", {
+      sensitivity: "base",
+    });
+  });
+}
+
+/**
+ * Drop duplicate client rows (soft-delete), keep richer record, A–Z by client name,
+ * continuous sortOrder 1..n for Sl. No. display.
+ */
+async function normalizeClientDetails(companyId: string, rows: any[]) {
+  const byKey = new Map<string, any>();
+  const dropIds: string[] = [];
+  const mergeUpdates: { id: string; data: Record<string, string> }[] = [];
+
+  for (const row of rows) {
+    const key = duplicateKey(row);
+    if (!key) {
+      byKey.set(`id:${row.id}`, row);
+      continue;
+    }
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, row);
+      continue;
+    }
+    const { keep, drop } = pickRicher(existing, row);
+    const merged = mergeInto(keep, drop);
+    byKey.set(key, merged);
+    dropIds.push(drop.id);
+    const fieldsChanged = [
+      "departmentName",
+      "officerName",
+      "designation",
+      "contactOfficial",
+      "contactPersonal",
+      "whatsappNumber",
+      "emailOfficial",
+      "emailPersonal",
+      "websiteLink",
+      "officeAddress",
+      "location",
+      "remarks",
+    ].some((k) => String(merged[k] || "") !== String(keep[k] || ""));
+    if (fieldsChanged) {
+      mergeUpdates.push({
+        id: keep.id,
+        data: {
+          departmentName: merged.departmentName || "",
+          officerName: merged.officerName || "",
+          designation: merged.designation || "",
+          contactOfficial: merged.contactOfficial || "",
+          contactPersonal: merged.contactPersonal || "",
+          whatsappNumber: merged.whatsappNumber || "",
+          emailOfficial: merged.emailOfficial || "",
+          emailPersonal: merged.emailPersonal || "",
+          websiteLink: merged.websiteLink || "",
+          officeAddress: merged.officeAddress || "",
+          location: merged.location || "",
+          remarks: merged.remarks || "",
+        },
+      });
+    }
+  }
+
+  const unique = sortClientRows([...byKey.values()]);
+
+  const ops: Promise<unknown>[] = [];
+  if (dropIds.length) {
+    ops.push(
+      prisma.clientDetail.updateMany({
+        where: { companyId, id: { in: dropIds }, deletedAt: null },
+        data: { deletedAt: new Date() },
+      }),
+    );
+  }
+  for (const u of mergeUpdates) {
+    if (dropIds.includes(u.id)) continue;
+    ops.push(prisma.clientDetail.update({ where: { id: u.id }, data: u.data }));
+  }
+  unique.forEach((row, i) => {
+    const nextOrder = i + 1;
+    if (Number(row.sortOrder || 0) !== nextOrder) {
+      ops.push(prisma.clientDetail.update({ where: { id: row.id }, data: { sortOrder: nextOrder } }));
+      row.sortOrder = nextOrder;
+    }
+  });
+  if (ops.length) await Promise.all(ops);
+
+  return unique.map(mapRow);
+}
+
 export async function listClientDetails(companyId: string) {
   const rows = await prisma.clientDetail.findMany({
     where: { companyId, deletedAt: null },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
-  return rows.map(mapRow);
+  return normalizeClientDetails(companyId, rows);
 }
 
 export async function saveClientDetail(
@@ -67,6 +255,21 @@ export async function saveClientDetail(
 
   if (!data.departmentName && !data.officerName) {
     throw new Error("Please enter Department Name or Officer Name.");
+  }
+
+  const incomingKey = duplicateKey(data);
+  if (incomingKey) {
+    const others = await prisma.clientDetail.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        ...(input.id ? { id: { not: input.id } } : {}),
+      },
+    });
+    const clash = others.find((row) => duplicateKey(row) === incomingKey);
+    if (clash) {
+      throw new Error("A client with the same name and mobile number already exists.");
+    }
   }
 
   if (input.id) {

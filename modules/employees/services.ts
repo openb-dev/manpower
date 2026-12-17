@@ -1,7 +1,15 @@
 import { prisma, getTenantPrisma } from "../../lib/db/index.ts";
 import { aadhaarDisplayOf, ensurePeople } from "../../lib/personIdentity.ts";
 import { findOrCreateDutySite } from "../../lib/nkSites.ts";
-import { ApplicantStatus, EmployeeKind, EmployeeStatus, Prisma } from "@prisma/client";
+import {
+  ApplicantStatus,
+  EmployeeKind,
+  EmployeeStatus,
+  EmploymentCategory,
+  Prisma,
+  WageBasis,
+} from "@prisma/client";
+import { isEmploymentCategory, isWageBasis } from "@/lib/employmentCategory";
 
 export async function approveApplicantAndCreateEmployee({
   companyId,
@@ -19,7 +27,9 @@ export async function approveApplicantAndCreateEmployee({
   securityMoney,
   remark,
   officeApplicantId,
-  employeeKind,
+  employmentCategory,
+  subContractId,
+  wageBasis,
 }: {
   companyId: string;
   userId: string;
@@ -36,7 +46,9 @@ export async function approveApplicantAndCreateEmployee({
   securityMoney?: string;
   remark?: string;
   officeApplicantId?: string;
-  employeeKind?: string;
+  employmentCategory?: string;
+  subContractId?: string;
+  wageBasis?: string;
 }) {
   const tenantDb = getTenantPrisma(companyId);
 
@@ -107,15 +119,45 @@ export async function approveApplicantAndCreateEmployee({
     if (!savedSecurity) {
       throw new Error("Security deposit amount is required when making an employee.");
     }
-    const kind =
-      String(employeeKind || "").toUpperCase() === "OLD_EMPLOYEE"
-        ? EmployeeKind.OLD_EMPLOYEE
-        : String(employeeKind || "").toUpperCase() === "EMPLOYEE"
-          ? EmployeeKind.EMPLOYEE
-          : null;
-    if (!kind) {
-      throw new Error("Please select Employee or Old employee.");
+    const kind = EmployeeKind.EMPLOYEE;
+
+    const categoryRaw = String(employmentCategory || "").toUpperCase();
+    if (!isEmploymentCategory(categoryRaw)) {
+      throw new Error("Please select Permanent, Contractual or Sub-contractual.");
     }
+    const category = categoryRaw as EmploymentCategory;
+    let linkedSubContractId: string | null = null;
+    let resolvedWageBasis: WageBasis = WageBasis.MONTHLY;
+    if (category === EmploymentCategory.SUB_CONTRACTUAL) {
+      const subId = String(subContractId || "").trim();
+      if (!subId) {
+        throw new Error("Select a contractor (party name) for sub-contractual employees.");
+      }
+      const party = await tx.subContract.findFirst({
+        where: { id: subId, companyId, deletedAt: null, active: true },
+        select: { id: true },
+      });
+      if (!party) throw new Error("Selected contractor was not found. Add the party name in Sub Contracts first.");
+      linkedSubContractId = party.id;
+      const wageRaw = String(wageBasis || "").toUpperCase();
+      if (!isWageBasis(wageRaw)) {
+        throw new Error("Select Daily wage employee or Monthly salary employee.");
+      }
+      resolvedWageBasis = wageRaw as WageBasis;
+    } else {
+      resolvedWageBasis = WageBasis.MONTHLY;
+    }
+
+    if (!Number.isFinite(Number(basicRate)) || Number(basicRate) <= 0) {
+      throw new Error(
+        resolvedWageBasis === WageBasis.DAILY
+          ? "Daily wage amount is required."
+          : "Monthly salary amount is required.",
+      );
+    }
+
+    const resolvedDivisor =
+      resolvedWageBasis === WageBasis.DAILY ? 1 : Number(divisorDays) > 0 ? Number(divisorDays) : 26;
 
     // 2c. Create Employee record copying applicant data
     const employee = await tx.employee.create({
@@ -135,7 +177,7 @@ export async function approveApplicantAndCreateEmployee({
         presentAddress: applicant.presentAddress,
         permanentAddress: applicant.permanentAddress,
         basicRate: new Prisma.Decimal(basicRate),
-        divisorDays,
+        divisorDays: resolvedDivisor,
         bankAccountNo,
         bankIfsc,
         bankBranch,
@@ -145,6 +187,9 @@ export async function approveApplicantAndCreateEmployee({
         pan: applicant.pan,
         status: EmployeeStatus.ACTIVE,
         kind,
+        employmentCategory: category,
+        wageBasis: resolvedWageBasis,
+        subContractId: linkedSubContractId,
       },
     });
 
@@ -203,7 +248,16 @@ export async function approveApplicantAndCreateEmployee({
         entityId: employee.id,
         action: "APPROVE_AND_CONVERT",
         oldValue: { applicantId: applicant.id, status: applicant.status },
-        newValue: { employeeId: employee.id, employeeCode, siteId: site.id, basicRate, kind },
+        newValue: {
+          employeeId: employee.id,
+          employeeCode,
+          siteId: site.id,
+          basicRate,
+          kind,
+          employmentCategory: category,
+          wageBasis: resolvedWageBasis,
+          subContractId: linkedSubContractId,
+        },
       },
     });
 
@@ -219,6 +273,7 @@ export async function listEmployees({
   roleId,
   status,
   kind,
+  employmentCategory,
   search,
   page = 1,
   limit = 20,
@@ -228,6 +283,7 @@ export async function listEmployees({
   roleId?: string;
   status?: EmployeeStatus;
   kind?: EmployeeKind;
+  employmentCategory?: EmploymentCategory;
   search?: string;
   page?: number;
   limit?: number;
@@ -243,6 +299,7 @@ export async function listEmployees({
   if (roleId) where.jobRoleId = roleId;
   if (status) where.status = status;
   if (kind) where.kind = kind;
+  if (employmentCategory) where.employmentCategory = employmentCategory;
   if (search) {
     where.OR = [
       { fullName: { contains: search, mode: "insensitive" } },
@@ -263,6 +320,9 @@ export async function listEmployees({
         mobile: true,
         status: true,
         kind: true,
+        employmentCategory: true,
+        wageBasis: true,
+        subContractId: true,
         siteId: true,
         basicRate: true,
         divisorDays: true,
@@ -277,6 +337,7 @@ export async function listEmployees({
         jobRole: { select: { id: true, name: true, code: true } },
         roleCategory: { select: { id: true, name: true, code: true } },
         site: { select: { id: true, name: true, code: true } },
+        subContract: { select: { id: true, name: true } },
         documents: { select: { id: true, docType: true, fileName: true } },
         person: { select: { aadhaarEncrypted: true, aadhaarLast4: true } },
       },

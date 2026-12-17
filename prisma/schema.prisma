@@ -37,6 +37,17 @@ enum EmployeeKind {
   OLD_EMPLOYEE
 }
 
+enum EmploymentCategory {
+  PERMANENT
+  CONTRACTUAL
+  SUB_CONTRACTUAL
+}
+
+enum WageBasis {
+  DAILY
+  MONTHLY
+}
+
 enum SkillCategory {
   SKILLED
   SEMI_SKILLED
@@ -98,6 +109,7 @@ model Company {
   workProgressReports WorkProgressReport[]
   userProjectAssignments UserProjectAssignment[]
   clientDetails      ClientDetail[]
+  subContracts       SubContract[]
   labourAttendanceRows LabourAttendanceRow[]
   labourPaymentLines   LabourPaymentLine[]
 
@@ -398,6 +410,9 @@ model Employee {
 
   status            EmployeeStatus  @default(ACTIVE)
   kind              EmployeeKind    @default(EMPLOYEE)
+  employmentCategory EmploymentCategory @default(PERMANENT) @map("employment_category")
+  wageBasis         WageBasis       @default(MONTHLY) @map("wage_basis")
+  subContractId     String?         @map("sub_contract_id")
   joiningDate       DateTime        @default(now()) @map("joining_date")
   deletedAt         DateTime?       @map("deleted_at")
   createdAt         DateTime        @default(now()) @map("created_at")
@@ -409,14 +424,17 @@ model Employee {
   jobRole           JobRole         @relation(fields: [jobRoleId], references: [id])
   roleCategory      RoleCategory    @relation(fields: [roleCategoryId], references: [id])
   site              Site?           @relation(fields: [siteId], references: [id])
+  subContract       SubContract?    @relation(fields: [subContractId], references: [id], onDelete: SetNull)
   documents         EmployeeDocument[]
   attendances       Attendance[]
   loginUsers        User[]
 
   @@index([companyId, status])
   @@index([companyId, kind])
+  @@index([companyId, employmentCategory])
   @@index([companyId, siteId])
   @@index([personId])
+  @@index([subContractId])
   @@map("employees")
 }
 
@@ -842,4 +860,28 @@ model ClientDetail {
 
   @@index([companyId])
   @@map("client_details")
+}
+
+/// Sub-contract parties (contractor names) — repository for sub-contractual employees.
+model SubContract {
+  id           String    @id @default(uuid())
+  companyId    String    @map("company_id")
+  name         String
+  contactName  String    @default("") @map("contact_name")
+  mobile       String    @default("")
+  email        String    @default("")
+  gstin        String    @default("")
+  address      String    @default("")
+  remarks      String    @default("")
+  active       Boolean   @default(true)
+  sortOrder    Int       @default(0) @map("sort_order")
+  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employees    Employee[]
+
+  @@index([companyId])
+  @@map("sub_contracts")
 }

@@ -18,6 +18,11 @@ import {
   listClientDetails,
   saveClientDetail,
 } from "@/modules/clientDetails/services";
+import {
+  deleteSubContract,
+  listSubContracts,
+  saveSubContract,
+} from "@/modules/subContracts/services";
 
 async function verifyTenantSession(companySlug: string) {
   const session = await auth();
@@ -214,7 +219,9 @@ export async function POST(
         securityMoney: body.securityMoney,
         remark: body.remark,
         officeApplicantId: body.officeApplicantId,
-        employeeKind: body.employeeKind,
+        employmentCategory: body.employmentCategory,
+        subContractId: body.subContractId,
+        wageBasis: body.wageBasis,
       });
       return NextResponse.json(data);
     }
@@ -659,6 +666,32 @@ export async function POST(
     if (body.action === "DELETE_CLIENT_DETAIL") {
       await deleteClientDetail(company.id, body.id);
       return NextResponse.json({ success: true });
+    }
+
+    if (body.action === "CREATE_SUB_CONTRACT" || body.action === "UPDATE_SUB_CONTRACT") {
+      const row = await saveSubContract(company.id, {
+        id: body.action === "UPDATE_SUB_CONTRACT" ? body.id : undefined,
+        name: body.name,
+        contactName: body.contactName,
+        mobile: body.mobile,
+        email: body.email,
+        gstin: body.gstin,
+        address: body.address,
+        remarks: body.remarks,
+        active: body.active,
+        sortOrder: body.sortOrder,
+      });
+      return NextResponse.json(row);
+    }
+
+    if (body.action === "DELETE_SUB_CONTRACT") {
+      await deleteSubContract(company.id, body.id);
+      return NextResponse.json({ success: true });
+    }
+
+    if (body.action === "LIST_SUB_CONTRACTS") {
+      const rows = await listSubContracts(company.id, { activeOnly: Boolean(body.activeOnly) });
+      return NextResponse.json({ rows });
     }
 
     return NextResponse.json({ error: "Invalid action." }, { status: 400 });

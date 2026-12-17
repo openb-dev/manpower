@@ -10,6 +10,11 @@ import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
 import { printPaperFormPdf } from "@/lib/downloadPaperFormPdf";
 import { formatDateDmy } from "@/lib/applicantFormFields";
+import {
+  EMPLOYMENT_CATEGORIES,
+  employmentCategoryLabel,
+  wageBasisLabel,
+} from "@/lib/employmentCategory";
 
 const ApplicantPaperForm = dynamic(
   () => import("@/components/admin/ApplicantPaperForm").then((mod) => mod.ApplicantPaperForm),
@@ -24,14 +29,17 @@ export default function EmployeeBookPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [kindFilter, setKindFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
   const [listError, setListError] = useState("");
   const [printingForm, setPrintingForm] = useState(false);
 
   function loadEmployees() {
     setLoading(true);
-    loadEmployeeBook(companySlug, { search, kind: kindFilter === "ALL" ? undefined : kindFilter })
+    loadEmployeeBook(companySlug, {
+      search,
+      employmentCategory: categoryFilter === "ALL" ? undefined : categoryFilter,
+    })
       .then((data) => {
         setEmployees(data.items || []);
         setTotal(data.total || 0);
@@ -47,7 +55,7 @@ export default function EmployeeBookPage() {
 
   useEffect(() => {
     loadEmployees();
-  }, [companySlug, kindFilter]);
+  }, [companySlug, categoryFilter]);
 
   async function handleSoftDelete(empId: string) {
     const reason = prompt("Why is this person leaving? Write a short reason.");
@@ -82,7 +90,6 @@ export default function EmployeeBookPage() {
       setSelectedEmployee({
         ...emp,
         ...detail,
-        employeeKind: detail.employeeKind || emp.kind,
       });
     } catch (err: any) {
       alert(friendlyPublicError(err.message || "Could not open this employee form."));
@@ -119,23 +126,28 @@ export default function EmployeeBookPage() {
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
-        {[
-          { id: "ALL", label: "All" },
-          { id: "OLD_EMPLOYEE", label: "Old employee" },
-          { id: "EMPLOYEE", label: "Employee" },
-        ].map((tab) => (
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter("ALL")}
+          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition ${
+            categoryFilter === "ALL" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-200"
+          }`}
+        >
+          All categories
+        </button>
+        {EMPLOYMENT_CATEGORIES.map((c) => (
           <button
-            key={tab.id}
+            key={c.value}
             type="button"
-            onClick={() => setKindFilter(tab.id)}
+            onClick={() => setCategoryFilter(c.value)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition ${
-              kindFilter === tab.id
-                ? "bg-blue-600 text-white"
+              categoryFilter === c.value
+                ? "bg-indigo-600 text-white"
                 : "text-slate-600 hover:bg-slate-200"
             }`}
           >
-            {tab.label}
+            {c.label}
           </button>
         ))}
       </div>
@@ -154,7 +166,7 @@ export default function EmployeeBookPage() {
                 <tr>
                   <th className="p-4">Employee no.</th>
                   <th className="p-4">Name</th>
-                  <th className="p-4">Type</th>
+                  <th className="p-4">Category</th>
                   <th className="p-4">Job</th>
                   <th className="p-4">Site</th>
                   <th className="p-4">Salary</th>
@@ -172,9 +184,15 @@ export default function EmployeeBookPage() {
                       <span className="block text-xs text-slate-400 font-normal">{emp.mobile}</span>
                     </td>
                     <td className="p-4">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                        {statusLabel(emp.kind)}
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800">
+                        {employmentCategoryLabel(emp.employmentCategory)}
                       </span>
+                      {emp.employmentCategory === "SUB_CONTRACTUAL" && emp.subContract?.name ? (
+                        <span className="block text-[10px] text-slate-500 mt-0.5">
+                          {emp.subContract.name}
+                          {emp.wageBasis ? ` · ${wageBasisLabel(emp.wageBasis)}` : ""}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="p-4">
                       <span className="font-medium text-slate-800">{emp.jobRole?.name}</span>
@@ -185,7 +203,11 @@ export default function EmployeeBookPage() {
                     </td>
                     <td className="p-4 font-mono">
                       ₹{Number(emp.basicRate || 0).toLocaleString()}
-                      <span className="block text-[10px] text-slate-400">/ {emp.divisorDays || 26} days</span>
+                      <span className="block text-[10px] text-slate-400">
+                        {emp.wageBasis === "DAILY"
+                          ? "daily wage"
+                          : `/ ${emp.divisorDays || 26} days`}
+                      </span>
                     </td>
                     <td className="p-4 font-mono text-xs">{emp.aadhaarDisplay}</td>
                     <td className="p-4">
@@ -265,9 +287,17 @@ export default function EmployeeBookPage() {
 
             <div className="grid grid-cols-2 gap-3 text-sm mt-6 no-print">
               <div>
-                <span className="text-xs text-slate-400 block">Type</span>
+                <span className="text-xs text-slate-400 block">Category</span>
                 <span className="font-semibold text-slate-800">
-                  {statusLabel(selectedEmployee.employeeKind)}
+                  {employmentCategoryLabel(selectedEmployee.employmentCategory)}
+                  {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
+                  selectedEmployee.subContract?.name
+                    ? ` · ${selectedEmployee.subContract.name}`
+                    : ""}
+                  {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
+                  selectedEmployee.wageBasis
+                    ? ` · ${wageBasisLabel(selectedEmployee.wageBasis)}`
+                    : ""}
                 </span>
               </div>
               <div>

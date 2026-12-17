@@ -3,7 +3,8 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { aadhaarDisplayOf, ensurePeople } from "@/lib/personIdentity";
-import { ApplicantStatus, AttendanceStatus, EmployeeKind, Role } from "@prisma/client";
+import { ApplicantStatus, AttendanceStatus, EmployeeKind, EmploymentCategory, Role } from "@prisma/client";
+import { isEmploymentCategory } from "@/lib/employmentCategory";
 import { listApplicants } from "@/modules/applicants/services";
 import { ensureApplicantNumbers } from "@/lib/applicationNumbers";
 import { ensureNkDutySites, sortDutySites } from "@/lib/nkSites";
@@ -124,15 +125,19 @@ export async function loadApplicantDetail(companySlug: string, applicantId: stri
 
 export async function loadEmployeeBook(
   companySlug: string,
-  opts: { search?: string; kind?: string } = {},
+  opts: { search?: string; kind?: string; employmentCategory?: string } = {},
 ) {
   const { company } = await requireCompany(companySlug);
   const kind: EmployeeKind | undefined =
     opts.kind === "EMPLOYEE" || opts.kind === "OLD_EMPLOYEE" ? opts.kind : undefined;
+  const employmentCategory: EmploymentCategory | undefined = isEmploymentCategory(opts.employmentCategory)
+    ? opts.employmentCategory
+    : undefined;
   const data = await listEmployees({
     companyId: company.id,
     search: opts.search?.trim() || undefined,
     kind,
+    employmentCategory,
     limit: 500,
   });
   const sites = await loadDutySites(company.id);
@@ -645,6 +650,21 @@ export async function loadClientDetailsBook(companySlug: string) {
   });
 }
 
+export async function loadSubContractsBook(companySlug: string, opts?: { activeOnly?: boolean }) {
+  const { company } = await requireCompany(companySlug);
+  const { listSubContracts } = await import("@/modules/subContracts/services");
+  const rows = await listSubContracts(company.id, { activeOnly: opts?.activeOnly });
+  return toClientJson({
+    company: {
+      id: company.id,
+      slug: company.slug,
+      legalName: company.legalName,
+      shortName: company.shortName,
+    },
+    rows,
+  });
+}
+
 export async function loadDashboard(companySlug: string) {
   const { company } = await requireCompany(companySlug);
   const [
@@ -897,6 +917,7 @@ export async function loadReportPerson(
       jobRole: { select: { name: true } },
       roleCategory: { select: { name: true } },
       site: { select: { name: true } },
+      subContract: { select: { id: true, name: true } },
       documents: true,
       person: { select: { aadhaarEncrypted: true, aadhaarLast4: true } },
       applicant: {

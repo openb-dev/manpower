@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
@@ -18,6 +18,8 @@ export default function ListPicker({
   emptyHint,
   allowCustom = false,
   customPlaceholder = "Type and use",
+  searchable = false,
+  searchPlaceholder = "Search…",
 }: {
   value: string;
   options: ListPickerOption[];
@@ -30,12 +32,25 @@ export default function ListPicker({
   /** Allow typing a value that is not in the list. */
   allowCustom?: boolean;
   customPlaceholder?: string;
+  /** Show a filter box and filter options by label/value. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [custom, setCustom] = useState("");
+  const [filterText, setFilterText] = useState("");
   const selected = options.find((o) => o.value === value || o.label === value);
   const display = selected?.label || value || "";
+  const showFilter = searchable || allowCustom;
+
+  const filtered = useMemo(() => {
+    if (!showFilter) return options;
+    const q = filterText.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
+    );
+  }, [options, filterText, showFilter]);
 
   useEffect(() => {
     setMounted(true);
@@ -43,7 +58,9 @@ export default function ListPicker({
 
   useEffect(() => {
     if (!open) return;
-    setCustom(value || "");
+    // Prefer empty search; only seed free-text when value is a custom (non-option) string.
+    const isOptionValue = options.some((o) => o.value === value || o.label === value);
+    setFilterText(allowCustom && value && !isOptionValue ? value : "");
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
@@ -54,11 +71,10 @@ export default function ListPicker({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, value]);
+  }, [open, value, allowCustom, options]);
 
   function useCustom() {
-    const next = custom.trim();
-    onChange(next);
+    onChange(filterText.trim());
     setOpen(false);
   }
 
@@ -79,28 +95,36 @@ export default function ListPicker({
               <div className="px-4 py-3 border-b border-slate-200 text-sm font-bold text-slate-900">
                 {placeholder}
               </div>
-              {allowCustom ? (
+              {showFilter ? (
                 <div className="px-3 pt-3 flex gap-2">
                   <input
-                    value={custom}
-                    onChange={(e) => setCustom(e.target.value)}
+                    value={filterText}
+                    onChange={(e) => setFilterText(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                      if (e.key === "Enter" && allowCustom) {
                         e.preventDefault();
                         useCustom();
                       }
                     }}
-                    placeholder={customPlaceholder}
+                    placeholder={
+                      searchable && allowCustom
+                        ? "Search or type a name"
+                        : searchable
+                          ? searchPlaceholder
+                          : customPlaceholder
+                    }
                     className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     autoFocus
                   />
-                  <button
-                    type="button"
-                    className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-sm font-bold"
-                    onClick={useCustom}
-                  >
-                    Use
-                  </button>
+                  {allowCustom ? (
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-sm font-bold"
+                      onClick={useCustom}
+                    >
+                      Use
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
               <div className="overflow-y-auto p-2">
@@ -114,12 +138,13 @@ export default function ListPicker({
                 >
                   Clear
                 </button>
-                {options.length === 0 ? (
+                {filtered.length === 0 ? (
                   <div className="px-3 py-4 text-sm text-amber-700">
-                    {emptyHint || (allowCustom ? "Type above, or leave blank." : "No options yet.")}
+                    {emptyHint ||
+                      (allowCustom ? "No match. Type above and tap Use." : "No options yet.")}
                   </div>
                 ) : (
-                  options.map((opt) => (
+                  filtered.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"

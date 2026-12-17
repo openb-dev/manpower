@@ -7,6 +7,7 @@ import { CalendarCheck, Download, Eye, FileSpreadsheet, FileText, FolderOpen, Pe
 import {
   listLabourAttendanceSheetsAction,
   loadCrmBook,
+  loadEmployeeBook,
   loadLabourAttendanceBook,
   removeLabourAttendanceRow,
   renameLabourAttendanceSheetAction,
@@ -43,6 +44,7 @@ import ListPicker from "@/components/admin/ListPicker";
 type SheetRow = {
   rowKey: string;
   id: string;
+  employeeId: string;
   fullName: string;
   designation: string;
   wagePerDay: string;
@@ -54,6 +56,18 @@ type SheetRow = {
   payableDays: number;
   totalWorkingDay: number;
   totalPresent: number;
+};
+
+type LabourPerson = {
+  id: string;
+  fullName: string;
+  employeeCode?: string;
+  wageBasis?: string | null;
+  basicRate?: number | null;
+  divisorDays?: number | null;
+  jobRole?: { name?: string } | null;
+  roleCategory?: { name?: string } | null;
+  subContract?: { name?: string } | null;
 };
 
 const DEFAULT_ADDRESS =
@@ -68,6 +82,7 @@ function newEmptyRow(): SheetRow {
   return {
     rowKey: `row-${crypto.randomUUID()}`,
     id: "",
+    employeeId: "",
     fullName: "",
     designation: "",
     wagePerDay: "",
@@ -80,6 +95,20 @@ function newEmptyRow(): SheetRow {
     totalWorkingDay: 0,
     totalPresent: 0,
   };
+}
+
+function dailyWageFromEmployee(emp: LabourPerson): string {
+  const basic = Number(emp.basicRate || 0);
+  if (!Number.isFinite(basic) || basic <= 0) return "";
+  if (String(emp.wageBasis || "").toUpperCase() === "DAILY") {
+    return String(Number(basic.toFixed(2)));
+  }
+  const divisor = Number(emp.divisorDays) > 0 ? Number(emp.divisorDays) : 26;
+  return String(Number((basic / divisor).toFixed(2)));
+}
+
+function designationFromEmployee(emp: LabourPerson): string {
+  return String(emp.roleCategory?.name || emp.jobRole?.name || "").trim();
 }
 
 function totalsFromMarks(markCodes: Record<string, string>) {
@@ -158,6 +187,7 @@ export default function WorkExpenditureAttendancePage() {
   const [location, setLocation] = useState("");
   const [contracts, setContracts] = useState<any[]>([]);
   const [sites, setSites] = useState<any[]>([]);
+  const [people, setPeople] = useState<LabourPerson[]>([]);
   const [rows, setRows] = useState<SheetRow[]>([newEmptyRow()]);
   const [daysInMonth, setDaysInMonth] = useState(31);
   const [loading, setLoading] = useState(true);
@@ -178,6 +208,18 @@ export default function WorkExpenditureAttendancePage() {
 
   const workOptions = useMemo(() => workAndSiteOptions(contracts, sites, track), [contracts, sites, track]);
   const siteOptions = useMemo(() => dutySiteOptions(sites), [sites]);
+  const personOptions = useMemo(
+    () =>
+      people.map((p) => {
+        const parts = [p.fullName];
+        if (p.employeeCode) parts.push(p.employeeCode);
+        const desig = designationFromEmployee(p);
+        if (desig) parts.push(desig);
+        if (p.subContract?.name) parts.push(p.subContract.name);
+        return { value: p.id, label: parts.join(" · ") };
+      }),
+    [people],
+  );
 
   const monthLabel = useMemo(() => {
     const [y, m] = monthKey.split("-").map(Number);
@@ -218,13 +260,23 @@ export default function WorkExpenditureAttendancePage() {
       loadLabourAttendanceBook(companySlug, monthKey, track, nameOfWork || undefined, financialYear),
       loadCrmBook(companySlug, financialYear).catch(() => null),
       listLabourAttendanceSheetsAction(companySlug, track, financialYear).catch(() => []),
+      loadEmployeeBook(companySlug).catch((err: any) => {
+        console.error("loadEmployeeBook failed", err);
+        return { items: [], __error: err?.message || "Employees could not be loaded." };
+      }),
     ])
-      .then(([attendance, crm, sheets]) => {
+      .then(([attendance, crm, sheets, employeeBook]) => {
         setDaysInMonth(attendance.daysInMonth || 31);
         if (attendance.companyName) setCompanyName(attendance.companyName);
         setContracts(crm?.contracts || []);
         setSites(crm?.sites || []);
         setSavedSheets(Array.isArray(sheets) ? sheets : []);
+        const loadedPeople = (employeeBook?.items || []) as LabourPerson[];
+        setPeople(loadedPeople);
+        const peopleLoadError =
+          (employeeBook as any)?.__error && !loadedPeople.length
+            ? friendlyPublicError((employeeBook as any).__error)
+            : "";
 
         const loaded = (attendance.rows || []).map((row: any) => {
           const dayJobs = { ...(row.dayJobs || {}) } as Record<string, string>;
@@ -238,10 +290,15 @@ export default function WorkExpenditureAttendancePage() {
           if (jobDescription && dayJobValues.has(jobDescription.toLowerCase())) {
             jobDescription = "";
           }
+          const fullName = row.fullName || "";
+          const matched = loadedPeople.find(
+            (p) => p.fullName.trim().toLowerCase() === String(fullName).trim().toLowerCase(),
+          );
           return {
             rowKey: `lab-${row.id}`,
             id: row.id,
-            fullName: row.fullName || "",
+            employeeId: matched?.id || "",
+            fullName,
             designation: row.designation || "",
             wagePerDay: row.wagePerDay == null || row.wagePerDay === "" ? "" : String(row.wagePerDay),
             jobDescription,
@@ -257,7 +314,7 @@ export default function WorkExpenditureAttendancePage() {
 
         setRows(loaded.length ? loaded : [newEmptyRow()]);
         setSelected(new Set());
-        setError("");
+        setError(peopleLoadError);
       })
       .catch((err: any) => {
         setRows([newEmptyRow()]);
@@ -318,6 +375,33 @@ export default function WorkExpenditureAttendancePage() {
 
   function addRow() {
     setRows((prev) => [...prev, newEmptyRow()]);
+  }
+
+  async function onPersonPick(rowKey: string, value: string) {
+    const picked = String(value || "").trim();
+    if (!picked) {
+      await persistPerson(rowKey, {
+        employeeId: "",
+        fullName: "",
+        designation: "",
+        wagePerDay: "",
+      });
+      return;
+    }
+    const emp = people.find((p) => p.id === picked);
+    if (emp) {
+      await persistPerson(rowKey, {
+        employeeId: emp.id,
+        fullName: emp.fullName,
+        designation: designationFromEmployee(emp),
+        wagePerDay: dailyWageFromEmployee(emp),
+      });
+      return;
+    }
+    await persistPerson(rowKey, {
+      employeeId: "",
+      fullName: picked,
+    });
   }
 
   async function persistPerson(rowKey: string, patch: Partial<SheetRow> = {}) {
@@ -838,13 +922,17 @@ export default function WorkExpenditureAttendancePage() {
                     <td rowSpan={2} className="border border-slate-400 p-1 text-center align-top">
                       {i + 1}
                     </td>
-                    <td rowSpan={2} className="border border-slate-400 p-0.5 align-top min-w-[140px]">
-                      <input
-                        value={row.fullName}
-                        onChange={(e) => patchRow(row.rowKey, { fullName: e.target.value })}
-                        onBlur={() => void persistPerson(row.rowKey)}
+                    <td rowSpan={2} className="border border-slate-400 p-0.5 align-top min-w-[160px]">
+                      <ListPicker
+                        value={row.employeeId || row.fullName}
+                        options={personOptions}
                         placeholder="Name"
-                        className={`${cellInput} min-w-[120px]`}
+                        searchable
+                        allowCustom
+                        customPlaceholder="Search or type name"
+                        emptyHint="No staff yet. Add employees first, or type a name and tap Use."
+                        onChange={(value) => void onPersonPick(row.rowKey, value)}
+                        buttonClassName="!min-h-8 !py-1 !px-2 !rounded !text-xs border-0 shadow-none"
                       />
                     </td>
                     <td rowSpan={2} className="border border-slate-400 p-0.5 align-top">

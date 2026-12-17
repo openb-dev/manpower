@@ -5,12 +5,14 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import HrmHeader from "@/components/admin/HrmHeader";
 import { statusLabel } from "@/components/admin/SimpleGuide";
-import { loadApplicantBook, loadApplicantDetail } from "../actions";
+import { loadApplicantBook, loadApplicantDetail, loadSubContractsBook } from "../actions";
 import { downloadPaperFormPdf, paperFormFileName, printPaperFormPdf } from "@/lib/downloadPaperFormPdf";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { applicantPhotoUrl, applicationDisplayId, applicationSerialNo, filledByAdminInfo, filledByAdminLine, formatDateDmy, indianAddressLine } from "@/lib/applicantFormFields";
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
 import { DutySiteSelect, OTHER_SITE_VALUE, siteChoiceReady } from "@/components/admin/DutySiteSelect";
+import { EMPLOYMENT_CATEGORIES, WAGE_BASES } from "@/lib/employmentCategory";
+
 
 const ApplicantPaperForm = dynamic(
   () => import("@/components/admin/ApplicantPaperForm").then((mod) => mod.ApplicantPaperForm),
@@ -66,7 +68,10 @@ export default function ApplicantBookPage() {
   const [joinBranchName, setJoinBranchName] = useState("");
   const [joinSecurityMoney, setJoinSecurityMoney] = useState("");
   const [officeApplicantId, setOfficeApplicantId] = useState("");
-  const [employeeKind, setEmployeeKind] = useState("");
+  const [employmentCategory, setEmploymentCategory] = useState("");
+  const [subContractId, setSubContractId] = useState("");
+  const [wageBasis, setWageBasis] = useState("");
+  const [subContracts, setSubContracts] = useState<Array<{ id: string; name: string }>>([]);
   const [savingOfficeId, setSavingOfficeId] = useState(false);
 
   // Remark modal state
@@ -233,8 +238,30 @@ export default function ApplicantBookPage() {
       setActionError("Employee ID No. is required when making an employee.");
       return;
     }
-    if (employeeKind !== "EMPLOYEE" && employeeKind !== "OLD_EMPLOYEE") {
-      setActionError("Please select Employee or Old employee.");
+    if (
+      employmentCategory !== "PERMANENT" &&
+      employmentCategory !== "CONTRACTUAL" &&
+      employmentCategory !== "SUB_CONTRACTUAL"
+    ) {
+      setActionError("Please select Permanent, Contractual or Sub-contractual.");
+      return;
+    }
+    if (employmentCategory === "SUB_CONTRACTUAL" && !subContractId.trim()) {
+      setActionError("Select a contractor (party name) for sub-contractual employees.");
+      return;
+    }
+    const effectiveWageBasis =
+      employmentCategory === "SUB_CONTRACTUAL" ? wageBasis : "MONTHLY";
+    if (employmentCategory === "SUB_CONTRACTUAL" && effectiveWageBasis !== "DAILY" && effectiveWageBasis !== "MONTHLY") {
+      setActionError("Select Daily wage employee or Monthly salary employee.");
+      return;
+    }
+    if (!String(basicRate).trim() || Number(basicRate) <= 0) {
+      setActionError(
+        effectiveWageBasis === "DAILY"
+          ? "Daily wage amount is required."
+          : "Monthly salary amount is required.",
+      );
       return;
     }
 
@@ -248,7 +275,7 @@ export default function ApplicantBookPage() {
           action: "APPROVE_CONVERT",
           applicantId: selectedApplicant.id,
           basicRate: Number(basicRate),
-          divisorDays: Number(divisorDays),
+          divisorDays: effectiveWageBasis === "DAILY" ? 1 : Number(divisorDays),
           siteId: shortlistSite,
           bankName: joinBankName.trim(),
           accountNo: joinAccountNo.trim(),
@@ -259,7 +286,9 @@ export default function ApplicantBookPage() {
           uan: selectedApplicant.formData?.uan,
           esicNo: selectedApplicant.formData?.esiIp,
           remark: approvalRemark.trim(),
-          employeeKind,
+          employmentCategory,
+          subContractId: employmentCategory === "SUB_CONTRACTUAL" ? subContractId : null,
+          wageBasis: effectiveWageBasis,
         }),
       });
       const data = await readApiJson(res);
@@ -1311,9 +1340,14 @@ export default function ApplicantBookPage() {
                       setJoinIfsc(fd.ifsc || "");
                       setJoinBranchName(fd.branchName || "");
                       setJoinSecurityMoney(fd.securityMoney || "");
-                      setEmployeeKind("");
+                      setEmploymentCategory("");
+                      setSubContractId("");
+                      setWageBasis("");
                       setActionError("");
                       setShowApproveModal(true);
+                      loadSubContractsBook(companySlug, { activeOnly: true })
+                        .then((data) => setSubContracts(data.rows || []))
+                        .catch(() => setSubContracts([]));
                     }}
                     className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs"
                   >
@@ -1351,19 +1385,74 @@ export default function ApplicantBookPage() {
             <div className="space-y-3 text-sm">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Employee type <span className="text-red-600">*</span>
+                  Employment category <span className="text-red-600">*</span>
                 </label>
                 <select
                   required
-                  value={employeeKind}
-                  onChange={(e) => setEmployeeKind(e.target.value)}
+                  value={employmentCategory}
+                  onChange={(e) => {
+                    setEmploymentCategory(e.target.value);
+                    if (e.target.value !== "SUB_CONTRACTUAL") {
+                      setSubContractId("");
+                      setWageBasis("");
+                    }
+                  }}
                   className="w-full px-3 py-1.5 border rounded text-slate-900 bg-white"
                 >
-                  <option value="">Select type</option>
-                  <option value="OLD_EMPLOYEE">Old employee</option>
-                  <option value="EMPLOYEE">Employee</option>
+                  <option value="">Select category</option>
+                  {EMPLOYMENT_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
                 </select>
               </div>
+
+              {employmentCategory === "SUB_CONTRACTUAL" ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Contractor name <span className="text-red-600">*</span>
+                    </label>
+                    <select
+                      required
+                      value={subContractId}
+                      onChange={(e) => setSubContractId(e.target.value)}
+                      className="w-full px-3 py-1.5 border rounded text-slate-900 bg-white"
+                    >
+                      <option value="">Select party name</option>
+                      {subContracts.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    {!subContracts.length ? (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        No party names yet. Add one under People → Sub Contracts first.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-semibold text-slate-700 mb-2">
+                      Wage type <span className="text-red-600">*</span>
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      {WAGE_BASES.map((w) => (
+                        <label key={w.value} className="inline-flex items-center gap-2 text-sm text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={wageBasis === w.value}
+                            onChange={() => setWageBasis(wageBasis === w.value ? "" : w.value)}
+                          />
+                          {w.label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : null}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1379,31 +1468,50 @@ export default function ApplicantBookPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Monthly salary (₹) <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={basicRate}
-                  onChange={(e) => setBasicRate(e.target.value)}
-                  className="w-full px-3 py-1.5 border rounded text-slate-900"
-                />
-              </div>
+              {employmentCategory !== "SUB_CONTRACTUAL" || wageBasis === "MONTHLY" ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Monthly salary (₹) <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={basicRate}
+                    onChange={(e) => setBasicRate(e.target.value)}
+                    className="w-full px-3 py-1.5 border rounded text-slate-900"
+                  />
+                </div>
+              ) : null}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Divisor Days for Full Pay <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={divisorDays}
-                  onChange={(e) => setDivisorDays(Number(e.target.value))}
-                  className="w-full px-3 py-1.5 border rounded text-slate-900"
-                />
-              </div>
+              {employmentCategory === "SUB_CONTRACTUAL" && wageBasis === "DAILY" ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Daily wage (₹) <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={basicRate}
+                    onChange={(e) => setBasicRate(e.target.value)}
+                    className="w-full px-3 py-1.5 border rounded text-slate-900"
+                  />
+                </div>
+              ) : null}
+
+              {employmentCategory !== "SUB_CONTRACTUAL" || wageBasis === "MONTHLY" ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Divisor Days for Full Pay <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={divisorDays}
+                    onChange={(e) => setDivisorDays(Number(e.target.value))}
+                    className="w-full px-3 py-1.5 border rounded text-slate-900"
+                  />
+                </div>
+              ) : null}
 
               <div>
                 <span className="block text-xs font-semibold text-slate-700 mb-1">Duty site</span>

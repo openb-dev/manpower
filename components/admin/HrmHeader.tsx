@@ -3,16 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, Users, CalendarCheck } from "lucide-react";
+import { ClipboardList, Users, CalendarCheck, Building2 } from "lucide-react";
 
 interface HrmHeaderProps {
   companySlug: string;
-  activeTab: "applicants" | "employees" | "attendance";
+  activeTab: "applicants" | "employees" | "attendance" | "sub-contracts";
 }
 
 export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   const tabs: {
-    id: "applicants" | "employees" | "attendance";
+    id: "applicants" | "employees" | "attendance" | "sub-contracts";
     label: string;
     icon: LucideIcon;
     href: string;
@@ -30,7 +30,7 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       label: "Employees",
       icon: Users,
       href: `/${companySlug}/employees`,
-      desc: "People who already joined work.",
+      desc: "Permanent, contractual and sub-contractual staff.",
     },
     {
       id: "attendance",
@@ -38,6 +38,13 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       icon: CalendarCheck,
       href: `/${companySlug}/attendance`,
       desc: "Mark who came to work each day.",
+    },
+    {
+      id: "sub-contracts",
+      label: "Sub Contracts",
+      icon: Building2,
+      href: `/${companySlug}/sub-contracts`,
+      desc: "Repository of contractor party names.",
     },
   ];
 
@@ -49,12 +56,12 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
             People
           </span>
           <span className="text-xs text-slate-500 font-medium">
-            New forms, employee list, and daily attendance
+            New forms, employees, attendance and sub-contracts
           </span>
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible">
+      <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;

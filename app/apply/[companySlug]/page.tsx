@@ -653,6 +653,18 @@ function ApplyPageInner() {
   // Application Steps
   const [step, setStep] = useState<"ROLE" | "FORM" | "SUCCESS">("ROLE");
   const [selectedRole, setSelectedRole] = useState<JobRole | null>(null);
+  const [subContractMode, setSubContractMode] = useState(false);
+  const [subContractSaving, setSubContractSaving] = useState(false);
+  const [subContractForm, setSubContractForm] = useState({
+    name: "",
+    contactName: "",
+    mobile: "",
+    email: "",
+    gstin: "",
+    address: "",
+    remarks: "",
+    active: true,
+  });
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
 
   // Complete Application Form State
@@ -1488,6 +1500,56 @@ function ApplyPageInner() {
       if (current.length <= 1) return prev;
       return { ...prev, workHistory: current.filter((_, idx) => idx !== index) };
     });
+  }
+
+  async function handleSaveSubContract(e: React.FormEvent) {
+    e.preventDefault();
+    if (subContractSaving) return;
+    if (!officeAdmin) {
+      setError("Please sign in as office staff to add a sub-contract party.");
+      return;
+    }
+    if (!subContractForm.name.trim()) {
+      setError("Please enter the party name.");
+      return;
+    }
+    if (!/^\d{10}$/.test(subContractForm.mobile)) {
+      setError("Please enter a valid 10-digit contact number.");
+      return;
+    }
+    setSubContractSaving(true);
+    setError("");
+    try {
+      const savedName = subContractForm.name.trim();
+      const res = await fetch(`/api/apply/${companySlug}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CREATE_SUB_CONTRACT",
+          ...subContractForm,
+          name: savedName,
+        }),
+      });
+      const data = await readApiJson(res);
+      if (!res.ok) throw new Error(data?.error || "Could not save party.");
+      setSubContractForm({
+        name: "",
+        contactName: "",
+        mobile: "",
+        email: "",
+        gstin: "",
+        address: "",
+        remarks: "",
+        active: true,
+      });
+      setSuccessMsg(`Party “${savedName}” saved.`);
+      setStep("SUCCESS");
+    } catch (err: any) {
+      setError(err.message || "Could not save party.");
+    } finally {
+      setSubContractSaving(false);
+    }
   }
 
   // Submit Job Application
@@ -2701,7 +2763,7 @@ function ApplyPageInner() {
                   </p>
                   <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Select trade / category</h2>
                   <p className="text-xs text-blue-100/90 mt-1.5">
-                    Choose Security Guard or Manpower, then pick the category.
+                    Choose Security Guard, Manpower, or Sub Contract.
                   </p>
                 </div>
                 <div className="p-6 sm:p-8 space-y-6">
@@ -2735,14 +2797,15 @@ function ApplyPageInner() {
                   ) : null}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   {[guardRole, manpowerRole].filter(Boolean).map((role) => {
-                    const selected = selectedRole?.id === role?.id;
+                    const selected = !subContractMode && selectedRole?.id === role?.id;
                     return (
                       <button
                         key={role!.id}
                         type="button"
                         onClick={() => {
+                          setSubContractMode(false);
                           setSelectedRole(role);
                           setSelectedCategory(null);
                           setForm((prev) => ({
@@ -2768,9 +2831,29 @@ function ApplyPageInner() {
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubContractMode(true);
+                      setSelectedRole(null);
+                      setSelectedCategory(null);
+                      setError("");
+                      setSuccessMsg("");
+                    }}
+                    className={`text-left rounded-2xl border-2 p-5 transition ${
+                      subContractMode
+                        ? "border-blue-600 bg-blue-50 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-blue-300"
+                    }`}
+                  >
+                    <div className="text-sm font-bold text-slate-900">Sub Contract</div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Add a contractor party name for sub-contractual staff
+                    </p>
+                  </button>
                 </div>
 
-                {isSecurityGuardRole(selectedRole) ? (
+                {!subContractMode && isSecurityGuardRole(selectedRole) ? (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Security Guard category <span className="text-red-600">*</span>
@@ -2817,7 +2900,7 @@ function ApplyPageInner() {
                   </div>
                 ) : null}
 
-                {isManpowerRole(selectedRole) ? (
+                {!subContractMode && isManpowerRole(selectedRole) ? (
                   <div className="space-y-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -2902,7 +2985,16 @@ function ApplyPageInner() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!selectedRole) return setError("Please select Security Guard or Manpower.");
+                    if (subContractMode) {
+                      if (!officeAdmin) {
+                        return setError("Please sign in as office staff to add a sub-contract party.");
+                      }
+                      setError("");
+                      setSuccessMsg("");
+                      setStep("FORM");
+                      return;
+                    }
+                    if (!selectedRole) return setError("Please select Security Guard, Manpower, or Sub Contract.");
                     if (isSecurityGuardRole(selectedRole) && !selectedCategory) {
                       return setError("Please select a Security Guard category.");
                     }
@@ -2957,8 +3049,156 @@ function ApplyPageInner() {
               </div>
             )}
 
+            {/* Step 2: Sub Contract party form */}
+            {step === "FORM" && subContractMode ? (
+              <form onSubmit={handleSaveSubContract} className="apply-form space-y-5">
+                <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] overflow-hidden">
+                  <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-blue-800 px-5 sm:px-7 py-5 text-white">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] uppercase tracking-[0.18em] text-blue-200 font-bold">
+                          Step 2 of 2 · Sub contract
+                        </p>
+                        <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Add sub-contract party</h2>
+                        <p className="text-xs text-blue-100/90 mt-1.5 max-w-xl">
+                          Party name and contact number are required. Fields with{" "}
+                          <span className="text-red-300 font-bold">*</span> must be filled.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setStep("ROLE")}
+                        className="self-start text-xs font-bold px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20"
+                      >
+                        ← Change trade / category
+                      </button>
+                    </div>
+                    <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1.5 text-xs font-semibold">
+                      <span className="text-blue-200">Registering</span>
+                      <span className="truncate">Sub Contract party</span>
+                    </div>
+                  </div>
+
+                  <div className="p-5 sm:p-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                        Party Name <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        required
+                        value={subContractForm.name}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({ ...f, name: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                        placeholder="Contractor party name"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Contact Person</label>
+                      <input
+                        value={subContractForm.contactName}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({ ...f, contactName: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                        Contact No. <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        required
+                        value={subContractForm.mobile}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({
+                            ...f,
+                            mobile: e.target.value.replace(/\D/g, "").slice(0, 10),
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                        inputMode="numeric"
+                        placeholder="10-digit mobile"
+                        minLength={10}
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Email</label>
+                      <input
+                        type="email"
+                        value={subContractForm.email}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({ ...f, email: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">GSTIN</label>
+                      <input
+                        value={subContractForm.gstin}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({
+                            ...f,
+                            gstin: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Address</label>
+                      <textarea
+                        rows={2}
+                        value={subContractForm.address}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({ ...f, address: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Remarks</label>
+                      <input
+                        value={subContractForm.remarks}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({ ...f, remarks: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={subContractForm.active}
+                          onChange={(e) =>
+                            setSubContractForm((f) => ({ ...f, active: e.target.checked }))
+                          }
+                        />
+                        Active (shown when registering sub-contractual employees)
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sticky bottom-3 z-20 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur shadow-[0_12px_30px_-12px_rgba(15,23,42,0.45)] p-3 sm:p-4">
+                  <button
+                    type="submit"
+                    disabled={subContractSaving}
+                    className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-black py-3.5 rounded-xl shadow-md transition text-sm tracking-wide"
+                  >
+                    {subContractSaving ? "Saving…" : "Save party"}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
             {/* Step 2: The Complete Application Form with ALL Details */}
-            {step === "FORM" && (
+            {step === "FORM" && !subContractMode && (
               <form onSubmit={handleSubmitApplication} className="apply-form space-y-5">
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] overflow-hidden">
                   <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-blue-800 px-5 sm:px-7 py-5 text-white">
@@ -4413,17 +4653,23 @@ function ApplyPageInner() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    {editApplicantId ? "Application updated" : "Application Successfully Submitted!"}
+                    {subContractMode
+                      ? "Sub-contract party saved"
+                      : editApplicantId
+                        ? "Application updated"
+                        : "Application Successfully Submitted!"}
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
-                    {officeAdmin
-                      ? editApplicantId
-                        ? "The form was updated and saved in the Applicant Book."
-                        : "This form was filled up by admin and saved in the Applicant Book."
-                      : "Your candidate profile has been registered in the company's Applicant Book for review and verification."}
+                    {subContractMode
+                      ? successMsg || "The contractor party is ready to use when making a sub-contractual employee."
+                      : officeAdmin
+                        ? editApplicantId
+                          ? "The form was updated and saved in the Applicant Book."
+                          : "This form was filled up by admin and saved in the Applicant Book."
+                        : "Your candidate profile has been registered in the company's Applicant Book for review and verification."}
                   </p>
                 </div>
-                {officeAdmin ? (
+                {officeAdmin && !subContractMode ? (
                   <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-left text-xs space-y-1 max-w-sm w-full mx-auto">
                     <div className="text-[10px] font-bold uppercase tracking-wide text-indigo-800">
                       Form filled up by admin — {adminFiller.name || officeAdmin.name}
@@ -4435,6 +4681,7 @@ function ApplyPageInner() {
                   </div>
                 ) : null}
 
+                {!subContractMode ? (
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl inline-block text-left text-xs space-y-1.5 max-w-sm w-full mx-auto font-mono">
                   <div>
                     <span className="text-slate-500 block">Application ID:</span>
@@ -4466,8 +4713,9 @@ function ApplyPageInner() {
                     </div>
                   ))}
                 </div>
+                ) : null}
 
-                {!officeAdmin ? (
+                {!officeAdmin && !subContractMode ? (
                   <div className="max-w-2xl w-full mx-auto text-left">
                     <CandidateApplicationsPanel items={myApplications} />
                   </div>
@@ -4483,10 +4731,12 @@ function ApplyPageInner() {
                       setAdminFiller((prev) => ({ ...prev, confirmed: false }));
                       setSelectedRole(null);
                       setSelectedCategory(null);
+                      setSubContractMode(false);
                       submittedLockRef.current = false;
                       rememberDraftId("");
                       setStep("ROLE");
                       setSubmittedRef("");
+                      setSuccessMsg("");
                       setForm(
                         officeAdmin
                           ? initialForm()
@@ -4495,7 +4745,11 @@ function ApplyPageInner() {
                     }}
                     className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm"
                   >
-                    {officeAdmin ? "Fill another form" : "Apply for Another Role"}
+                    {officeAdmin
+                      ? subContractMode
+                        ? "Add another party / form"
+                        : "Fill another form"
+                      : "Apply for Another Role"}
                   </button>
                   {officeAdmin ? (
                     <Link

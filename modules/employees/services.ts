@@ -137,7 +137,7 @@ export async function approveApplicantAndCreateEmployee({
         where: { id: subId, companyId, deletedAt: null, active: true },
         select: { id: true },
       });
-      if (!party) throw new Error("Selected contractor was not found. Add the party name in Sub Contracts first.");
+      if (!party) throw new Error("Selected contractor was not found. Add the party name from the application form (Sub Contract) first.");
       linkedSubContractId = party.id;
       const wageRaw = String(wageBasis || "").toUpperCase();
       if (!isWageBasis(wageRaw)) {

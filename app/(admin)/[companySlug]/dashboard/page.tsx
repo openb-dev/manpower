@@ -10,7 +10,6 @@ import {
   Users,
   CalendarCheck,
   Briefcase,
-  Building2,
   ListTree,
   Landmark,
   Contact,
@@ -61,12 +60,6 @@ export default function DashboardPage() {
     { href: `/${companySlug}/applicants`, label: "New applicant", note: "Shortlist or reject. After shortlist, make employee", icon: ClipboardList },
     { href: `/${companySlug}/employees`, label: "Employees", note: "People who already joined", icon: Users },
     { href: `/${companySlug}/attendance`, label: "Attendance", note: "Daily muster and wages", icon: CalendarCheck },
-    {
-      href: `/${companySlug}/sub-contracts`,
-      label: "Sub Contracts",
-      note: "Repository of contractor party names for sub-contractual staff",
-      icon: Building2,
-    },
   ];
   const officeLinks = [
     { href: `/${companySlug}/emd-register`, label: "EMD Register", note: "Pre-contract earnest money — issue, maturity, release", icon: Landmark },

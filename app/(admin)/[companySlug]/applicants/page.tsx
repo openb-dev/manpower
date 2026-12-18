@@ -1429,7 +1429,7 @@ export default function ApplicantBookPage() {
                     </select>
                     {!subContracts.length ? (
                       <p className="mt-1 text-[11px] text-amber-700">
-                        No party names yet. Add one under People → Sub Contracts first.
+                        No party names yet. Add one from the application form → Sub Contract.
                       </p>
                     ) : null}
                   </div>

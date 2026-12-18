@@ -17,7 +17,6 @@ export type OfficeModule =
   | "applicants"
   | "employees"
   | "attendance"
-  | "sub-contracts"
   | "work-list"
   | "emd-register"
   | "clients"
@@ -31,7 +30,6 @@ const ALL_MODULES: OfficeModule[] = [
   "applicants",
   "employees",
   "attendance",
-  "sub-contracts",
   "work-list",
   "emd-register",
   "clients",
@@ -94,14 +92,13 @@ export function modulesForRole(role: string): OfficeModule[] {
         "dashboard",
         "applicants",
         "employees",
-        "sub-contracts",
         "work-list",
         "emd-register",
         "clients",
         "reports",
       ];
     case Role.SUPERVISOR:
-      return ["dashboard", "employees", "attendance", "sub-contracts", "work-list", "emd-register", "clients"];
+      return ["dashboard", "employees", "attendance", "work-list", "emd-register", "clients"];
     case Role.GROUND_STAFF:
       return ["dashboard", "attendance", "work-list"];
     case Role.TECHNICAL_STAFF:

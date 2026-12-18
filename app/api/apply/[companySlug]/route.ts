@@ -24,6 +24,7 @@ import {
   currentCandidate,
   setCandidateCookie,
 } from "@/lib/candidateSession";
+import { saveSubContract } from "@/modules/subContracts/services";
 
 async function fileToDataUrl(file: File) {
   const buf = Buffer.from(await file.arrayBuffer());
@@ -331,6 +332,32 @@ export async function POST(
         applicantId: String(body.applicantId || ""),
       });
       return NextResponse.json({ application });
+    }
+
+    if (body.action === "CREATE_SUB_CONTRACT") {
+      const officeAdmin = await currentOfficeAdmin(companySlug);
+      if (!officeAdmin) {
+        return NextResponse.json(
+          { error: "Please sign in as office staff to add a sub-contract party." },
+          { status: 401 },
+        );
+      }
+      const company = await prisma.company.findUnique({
+        where: { slug: companySlug },
+        select: { id: true },
+      });
+      if (!company) throw new Error("Company not found.");
+      const row = await saveSubContract(company.id, {
+        name: body.name,
+        contactName: body.contactName,
+        mobile: body.mobile,
+        email: body.email,
+        gstin: body.gstin,
+        address: body.address,
+        remarks: body.remarks,
+        active: body.active !== false,
+      });
+      return NextResponse.json({ success: true, row });
     }
 
     if (body.action === "SUBMIT_APPLICATION" || body.action === "UPDATE_APPLICATION") {

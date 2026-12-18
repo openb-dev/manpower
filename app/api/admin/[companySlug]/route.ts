@@ -674,6 +674,7 @@ export async function POST(
         name: body.name,
         contactName: body.contactName,
         mobile: body.mobile,
+        mobile2: body.mobile2,
         email: body.email,
         gstin: body.gstin,
         address: body.address,

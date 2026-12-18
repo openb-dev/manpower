@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isManpowerRole, isSecurityGuardRole } from "@/lib/gem";
+import { isManpowerRole, isSecurityGuardRole, isWorkerRole } from "@/lib/gem";
 
 const GUARD_CATEGORIES = [
   { code: "CIVILIAN", name: "Civilian" },
@@ -17,6 +17,32 @@ function sortGuardCategories<T extends { code?: string; name?: string }>(categor
     if (left !== right) return left - right;
     return String(a.name || "").localeCompare(String(b.name || ""));
   });
+}
+
+async function ensureRoleWithOthers(
+  companyId: string,
+  code: string,
+  name: string,
+) {
+  const role = await prisma.jobRole.upsert({
+    where: { companyId_code: { companyId, code } },
+    update: { name, active: true },
+    create: { companyId, name, code, active: true },
+  });
+
+  await prisma.roleCategory.upsert({
+    where: { jobRoleId_code: { jobRoleId: role.id, code: "OTHERS" } },
+    update: { name: "Others", active: true },
+    create: {
+      companyId,
+      jobRoleId: role.id,
+      name: "Others",
+      code: "OTHERS",
+      active: true,
+    },
+  });
+
+  return role;
 }
 
 export async function ensureApplyRoles(companyId: string) {
@@ -40,23 +66,8 @@ export async function ensureApplyRoles(companyId: string) {
     });
   }
 
-  const manpower = await prisma.jobRole.upsert({
-    where: { companyId_code: { companyId, code: "MANPOWER" } },
-    update: { name: "Manpower", active: true },
-    create: { companyId, name: "Manpower", code: "MANPOWER", active: true },
-  });
-
-  await prisma.roleCategory.upsert({
-    where: { jobRoleId_code: { jobRoleId: manpower.id, code: "OTHERS" } },
-    update: { name: "Others", active: true },
-    create: {
-      companyId,
-      jobRoleId: manpower.id,
-      name: "Others",
-      code: "OTHERS",
-      active: true,
-    },
-  });
+  await ensureRoleWithOthers(companyId, "MANPOWER", "Manpower");
+  await ensureRoleWithOthers(companyId, "WORKER", "Worker");
 
   await prisma.jobRole.updateMany({
     where: { companyId, code: { in: ["SWEEPER", "HOUSEKEEPER"] } },
@@ -67,9 +78,17 @@ export async function ensureApplyRoles(companyId: string) {
 export function applyRolesForForm<
   T extends { code?: string; name?: string; categories?: Array<{ code?: string; name?: string }> },
 >(roles: T[]) {
-  const visible = roles.filter((role) => isSecurityGuardRole(role) || isManpowerRole(role));
+  const visible = roles.filter(
+    (role) => isSecurityGuardRole(role) || isManpowerRole(role) || isWorkerRole(role),
+  );
+  const rank = (role: T) => {
+    if (isSecurityGuardRole(role)) return 0;
+    if (isManpowerRole(role)) return 1;
+    if (isWorkerRole(role)) return 2;
+    return 9;
+  };
   return visible
-    .sort((a, b) => Number(isManpowerRole(a)) - Number(isManpowerRole(b)))
+    .sort((a, b) => rank(a) - rank(b))
     .map((role) =>
       isSecurityGuardRole(role) ? { ...role, categories: sortGuardCategories(role.categories || []) } : role,
     );

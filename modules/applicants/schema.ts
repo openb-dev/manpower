@@ -44,6 +44,40 @@ export const ApplicantSubmitSchema = z.object({
   documents: z.any().optional().default([]),
 });
 
+/** Worker registration — only name, phone and address are required. */
+export const ApplicantWorkerSubmitSchema = z.object({
+  companySlug: z.string().min(1, "Company is required."),
+  candidateAccountId: z.string().uuid().optional(),
+  jobRoleId: z.string().uuid("Please select a trade."),
+  roleCategoryId: z.string().uuid("Please select a job category."),
+  fullName: z.string().min(2, "Please enter your full name."),
+  mobile: z.string().regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number."),
+  email: z.string().email().optional().or(z.literal("")),
+  fatherOrHusband: z.string().optional().default(""),
+  dateOfBirth: z.string().optional().default(""),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
+  presentAddress: z.string().min(3, "Please enter address."),
+  permanentAddress: z.string().optional().default(""),
+  aadhaarNumber: z
+    .string()
+    .optional()
+    .default("")
+    .refine((v) => !v || /^\d{12}$/.test(v), "Aadhaar number must be exactly 12 digits."),
+  panNumber: z
+    .string()
+    .optional()
+    .default("")
+    .refine(
+      (v) => !v || /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(v),
+      "Please enter a valid PAN number (e.g. ABCDE1234F).",
+    ),
+  armsLicenseNo: z.string().optional().default("NA"),
+  armsExpiryDate: z.string().optional(),
+  exServiceNo: z.string().optional().default("NA"),
+  formData: z.record(z.string(), z.any()).default({}),
+  documents: z.any().optional().default([]),
+});
+
 export const StatusUpdateSchema = z.object({
   applicantId: z.string().uuid(),
   status: z.enum(["SHORTLISTED", "REJECTED"]),

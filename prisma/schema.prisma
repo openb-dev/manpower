@@ -869,6 +869,7 @@ model SubContract {
   name         String
   contactName  String    @default("") @map("contact_name")
   mobile       String    @default("")
+  mobile2      String    @default("") @map("mobile_2")
   email        String    @default("")
   gstin        String    @default("")
   address      String    @default("")

@@ -61,6 +61,12 @@ export default function Sidebar({ company, user }: SidebarProps) {
   const hrmLinks = [
     { href: `/${slug}/applicants`, label: "New applicant", icon: ClipboardList, module: "applicants" as OfficeModule },
     { href: `/${slug}/employees`, label: "Employees", icon: Users, module: "employees" as OfficeModule },
+    {
+      href: `/${slug}/sub-contracts`,
+      label: "Sub-Contractor",
+      icon: Building2,
+      module: "sub-contracts" as OfficeModule,
+    },
     { href: `/${slug}/attendance`, label: "Attendance", icon: CalendarCheck, module: "attendance" as OfficeModule },
   ].filter((link) => canAccessModule(user.role, link.module));
 
@@ -133,9 +139,9 @@ export default function Sidebar({ company, user }: SidebarProps) {
       ) : null}
 
       <aside
-        className={`no-print fixed md:sticky top-0 left-0 z-50 md:z-10 h-dvh w-[min(18rem,88vw)] bg-white text-slate-700 flex flex-col border-r border-slate-200 shadow-sm select-none transition-transform duration-200 ${
+        className={`no-print fixed md:relative top-0 left-0 z-50 md:z-10 h-dvh md:h-full w-[min(18rem,88vw)] bg-white text-slate-700 flex flex-col border-r border-slate-200 shadow-sm select-none transition-transform duration-200 ${
           open ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none"
-        } md:translate-x-0 md:pointer-events-auto md:w-64 md:h-screen`}
+        } md:translate-x-0 md:pointer-events-auto md:w-64 shrink-0`}
       >
         <div className="p-4 border-b border-slate-100 bg-slate-50/70 shrink-0 flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -165,7 +171,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto min-h-0 p-3 space-y-4 text-xs font-medium">
+        <nav className="flex-1 overflow-y-auto min-h-0 p-3 space-y-4 text-xs font-medium [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           <div className="space-y-0.5">{visibleHome.map(navLink)}</div>
           {hrmLinks.length ? (
             <div>

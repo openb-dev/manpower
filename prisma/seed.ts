@@ -141,6 +141,12 @@ async function main() {
         categories: [{ name: "Others", code: "OTHERS", fields: CLEANING_FIELDS }],
       },
       {
+        name: "Worker",
+        code: "WORKER",
+        active: true,
+        categories: [{ name: "Others", code: "OTHERS", fields: CLEANING_FIELDS }],
+      },
+      {
         name: "Sweeper",
         code: "SWEEPER",
         active: false,

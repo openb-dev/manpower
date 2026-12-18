@@ -10,6 +10,7 @@ import {
   Users,
   CalendarCheck,
   Briefcase,
+  Building2,
   ListTree,
   Landmark,
   Contact,
@@ -59,6 +60,12 @@ export default function DashboardPage() {
   const peopleLinks = [
     { href: `/${companySlug}/applicants`, label: "New applicant", note: "Shortlist or reject. After shortlist, make employee", icon: ClipboardList },
     { href: `/${companySlug}/employees`, label: "Employees", note: "People who already joined", icon: Users },
+    {
+      href: `/${companySlug}/sub-contracts`,
+      label: "Sub-Contractor",
+      note: "Parties registered from the application form",
+      icon: Building2,
+    },
     { href: `/${companySlug}/attendance`, label: "Attendance", note: "Daily muster and wages", icon: CalendarCheck },
   ];
   const officeLinks = [

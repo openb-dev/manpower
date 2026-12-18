@@ -2,7 +2,11 @@ import { prisma, getTenantPrisma } from "../../lib/db/index.ts";
 import { maskAadhaar } from "../../lib/crypto/index.ts";
 import { ApplicantStatus, VerificationStatus } from "@prisma/client";
 import { z } from "zod";
-import { ApplicantDraftSchema, ApplicantSubmitSchema } from "./schema.ts";
+import {
+  ApplicantDraftSchema,
+  ApplicantSubmitSchema,
+  ApplicantWorkerSubmitSchema,
+} from "./schema.ts";
 import { formDataWithoutFiles } from "../../lib/applicantFormFields.ts";
 import { firstZodMessage } from "../../lib/publicErrors.ts";
 import type { OfficeAdmin } from "../../lib/officeAdmin.ts";
@@ -302,26 +306,39 @@ function mergeApplicantDocuments(existing: unknown, incoming: unknown) {
   return [...byType.values()];
 }
 
-function applicantWriteFields(input: z.infer<typeof ApplicantSubmitSchema>, formData: Record<string, any>, pvcStatus: VerificationStatus) {
+type ApplicantWriteInput =
+  | z.infer<typeof ApplicantSubmitSchema>
+  | z.infer<typeof ApplicantWorkerSubmitSchema>;
+
+function applicantWriteFields(input: ApplicantWriteInput, formData: Record<string, any>, pvcStatus: VerificationStatus) {
   return {
     jobRoleId: input.jobRoleId,
     roleCategoryId: input.roleCategoryId,
     fullName: input.fullName.trim(),
     mobile: input.mobile.trim(),
-    email: input.email ? input.email.trim().toLowerCase() : null,
+    email: input.email ? String(input.email).trim().toLowerCase() : null,
     fatherOrHusband: input.fatherOrHusband?.trim() || null,
     dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : null,
     gender: input.gender || null,
     presentAddress: input.presentAddress?.trim() || null,
-    permanentAddress: input.permanentAddress?.trim() || null,
-    pan: input.panNumber ? input.panNumber.trim().toUpperCase() : null,
-    armsLicenseNo: input.armsLicenseNo?.trim() || null,
+    permanentAddress: (input.permanentAddress || input.presentAddress)?.trim() || null,
+    pan: input.panNumber ? String(input.panNumber).trim().toUpperCase() : null,
+    armsLicenseNo: input.armsLicenseNo?.trim() || "NA",
     armsExpiryDate: input.armsExpiryDate ? new Date(input.armsExpiryDate) : null,
-    exServiceNo: input.exServiceNo?.trim() || null,
+    exServiceNo: input.exServiceNo?.trim() || "NA",
     pvcStatus,
     formData,
     documents: input.documents,
   };
+}
+
+function parseApplicantSubmit(rawInput: any) {
+  const workerLite = Boolean(rawInput?.formData?.workerLite);
+  const parsed = workerLite
+    ? ApplicantWorkerSubmitSchema.safeParse(rawInput)
+    : ApplicantSubmitSchema.safeParse(rawInput);
+  if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
+  return { workerLite, input: parsed.data as ApplicantWriteInput };
 }
 
 export async function submitApplicant(
@@ -329,9 +346,7 @@ export async function submitApplicant(
   officeAdmin?: OfficeAdmin | null,
   existingId?: string,
 ) {
-  const parsed = ApplicantSubmitSchema.safeParse(rawInput);
-  if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
-  const input = parsed.data;
+  const { workerLite, input } = parseApplicantSubmit(rawInput);
 
   const company = await prisma.company.findUnique({
     where: { slug: input.companySlug },
@@ -385,7 +400,9 @@ export async function submitApplicant(
 
   await ensureApplicantNumbers(company.id);
   await ensurePeople(company.id);
-  const person = await findOrCreatePerson(company.id, input.aadhaarNumber);
+  const aadhaarDigits = String(input.aadhaarNumber || "").replace(/\D/g, "");
+  const person =
+    aadhaarDigits.length === 12 ? await findOrCreatePerson(company.id, aadhaarDigits) : null;
 
   let pvcStatus: VerificationStatus = VerificationStatus.PENDING;
   const rawPolice = String(input.formData?.policeStatus || "").toLowerCase();
@@ -398,7 +415,7 @@ export async function submitApplicant(
   const incomingExtra = extraPostKey(input.formData);
   const identity = {
     candidateAccountId: input.candidateAccountId || null,
-    personId: person.id,
+    personId: person?.id || null,
     mobile: input.mobile.trim(),
     fullName: input.fullName.trim(),
   };
@@ -438,7 +455,7 @@ export async function submitApplicant(
           },
           pvcStatus,
         ),
-        personId: person.id,
+        personId: person?.id || null,
         candidateAccountId: input.candidateAccountId || samePost.candidateAccountId,
         aadhaarEncrypted: null,
         aadhaarHash: null,
@@ -502,7 +519,7 @@ export async function submitApplicant(
           },
           pvcStatus,
         ),
-        personId: person.id,
+        personId: person?.id || null,
         candidateAccountId: input.candidateAccountId || draftRow.candidateAccountId,
         applicationNo,
         status: ApplicantStatus.NEW,
@@ -543,7 +560,7 @@ export async function submitApplicant(
   const applicant = await prisma.applicant.create({
     data: {
       companyId: company.id,
-      personId: person.id,
+      personId: person?.id || null,
       candidateAccountId: input.candidateAccountId || null,
       jobRoleId: input.jobRoleId,
       roleCategoryId: input.roleCategoryId,
@@ -1131,9 +1148,7 @@ export async function updateApplicant(
   officeAdmin?: OfficeAdmin | null,
 ) {
   if (!officeAdmin) throw new Error("Only office admin can edit an application.");
-  const parsed = ApplicantSubmitSchema.safeParse(rawInput);
-  if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
-  const input = parsed.data;
+  const { input } = parseApplicantSubmit(rawInput);
 
   const company = await prisma.company.findUnique({
     where: { slug: input.companySlug },
@@ -1151,25 +1166,29 @@ export async function updateApplicant(
   if (fillerPhone.length !== 10) throw new Error("Please enter the filling admin 10-digit phone number.");
 
   await ensurePeople(company.id);
-  const person = await findOrCreatePerson(company.id, input.aadhaarNumber);
+  const aadhaarDigits = String(input.aadhaarNumber || "").replace(/\D/g, "");
+  const person =
+    aadhaarDigits.length === 12 ? await findOrCreatePerson(company.id, aadhaarDigits) : null;
   const incomingExtra = extraPostKey(input.formData);
-  const existingSameAadhaar = await prisma.applicant.findMany({
-    where: {
-      companyId: company.id,
-      personId: person.id,
-      deletedAt: null,
-      status: { in: [ApplicantStatus.NEW, ApplicantStatus.SHORTLISTED, ApplicantStatus.APPROVED] },
-      NOT: { id: applicantId },
-    },
-    select: { jobRoleId: true, roleCategoryId: true, formData: true },
-  });
-  const sameTradeAndCategory = existingSameAadhaar.some((row) =>
-    isSamePost(row, input.jobRoleId, input.roleCategoryId, incomingExtra),
-  );
-  if (sameTradeAndCategory) {
-    throw new Error(
-      "You already have an application for this same trade and category. Please choose a different trade or category.",
+  if (person) {
+    const existingSameAadhaar = await prisma.applicant.findMany({
+      where: {
+        companyId: company.id,
+        personId: person.id,
+        deletedAt: null,
+        status: { in: [ApplicantStatus.NEW, ApplicantStatus.SHORTLISTED, ApplicantStatus.APPROVED] },
+        NOT: { id: applicantId },
+      },
+      select: { jobRoleId: true, roleCategoryId: true, formData: true },
+    });
+    const sameTradeAndCategory = existingSameAadhaar.some((row) =>
+      isSamePost(row, input.jobRoleId, input.roleCategoryId, incomingExtra),
     );
+    if (sameTradeAndCategory) {
+      throw new Error(
+        "You already have an application for this same trade and category. Please choose a different trade or category.",
+      );
+    }
   }
 
   let pvcStatus: VerificationStatus = VerificationStatus.PENDING;
@@ -1205,7 +1224,7 @@ export async function updateApplicant(
         },
         pvcStatus,
       ),
-      personId: person.id,
+      personId: person?.id || null,
       applicationNo,
       status: wasDraft ? ApplicantStatus.NEW : existing.status,
       aadhaarEncrypted: null,
@@ -1235,7 +1254,7 @@ export async function updateApplicant(
       companyId: company.id,
       keepId: applicant.id,
       candidateAccountId: existing.candidateAccountId,
-      personId: person.id,
+      personId: person?.id || null,
       mobile: applicant.mobile,
       fullName: applicant.fullName,
       jobRoleId: input.jobRoleId,

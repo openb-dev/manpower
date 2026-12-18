@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/db";
 
+function digits10(value?: string | null) {
+  return String(value || "").replace(/\D/g, "").slice(-10);
+}
+
 function mapRow(row: any) {
   return {
     id: row.id,
@@ -7,6 +11,7 @@ function mapRow(row: any) {
     name: row.name || "",
     contactName: row.contactName || "",
     mobile: row.mobile || "",
+    mobile2: row.mobile2 || "",
     email: row.email || "",
     gstin: row.gstin || "",
     address: row.address || "",
@@ -37,6 +42,7 @@ export async function saveSubContract(
     name?: string;
     contactName?: string;
     mobile?: string;
+    mobile2?: string;
     email?: string;
     gstin?: string;
     address?: string;
@@ -48,7 +54,8 @@ export async function saveSubContract(
   const data = {
     name: String(input.name || "").trim(),
     contactName: String(input.contactName || "").trim(),
-    mobile: String(input.mobile || "").replace(/\D/g, "").slice(-10),
+    mobile: digits10(input.mobile),
+    mobile2: digits10(input.mobile2),
     email: String(input.email || "").trim().toLowerCase(),
     gstin: String(input.gstin || "").trim().toUpperCase(),
     address: String(input.address || "").trim(),
@@ -61,7 +68,10 @@ export async function saveSubContract(
     throw new Error("Please enter the party name.");
   }
   if (!data.mobile || data.mobile.length !== 10) {
-    throw new Error("Please enter a valid 10-digit contact number.");
+    throw new Error("Please enter the first 10-digit contact number.");
+  }
+  if (!data.mobile2 || data.mobile2.length !== 10) {
+    throw new Error("Please enter the second 10-digit contact number.");
   }
 
   if (input.id) {

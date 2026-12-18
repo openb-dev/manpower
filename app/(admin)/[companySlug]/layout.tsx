@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import Sidebar from "@/components/admin/Sidebar";
 import BackButton from "@/components/admin/BackButton";
+import AdminShell from "@/components/admin/AdminShell";
 
 const getCompanyBySlug = cache(async (slug: string) => {
   return prisma.company.findUnique({
@@ -49,26 +50,29 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row bg-[#f8fafc] text-slate-800 print:overflow-visible print:block print:h-auto print:min-h-0">
-      <Sidebar
-        company={{
-          id: company.id,
-          shortName: company.shortName,
-          legalName: company.legalName,
-          slug: company.slug,
-          prefix: company.sequence?.prefix || company.slug.toUpperCase(),
-        }}
-        user={{
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        }}
-      />
+    <AdminShell>
+      {/* Single fixed shell: only <main> scrolls — no nested page/table scrollbars */}
+      <div className="fixed inset-0 z-0 flex flex-col md:flex-row bg-[#f8fafc] text-slate-800 print:static print:block print:h-auto print:min-h-0 print:overflow-visible">
+        <Sidebar
+          company={{
+            id: company.id,
+            shortName: company.shortName,
+            legalName: company.legalName,
+            slug: company.slug,
+            prefix: company.sequence?.prefix || company.slug.toUpperCase(),
+          }}
+          user={{
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          }}
+        />
 
-      <main className="flex-1 min-w-0 p-3 sm:p-6 md:p-8 md:overflow-y-auto md:max-h-screen print:overflow-visible print:max-h-none print:p-0">
-        <BackButton companySlug={company.slug} />
-        {children}
-      </main>
-    </div>
+        <main className="relative z-0 flex-1 min-w-0 min-h-0 overflow-y-auto p-3 sm:p-6 md:p-8 print:overflow-visible print:p-0">
+          <BackButton companySlug={company.slug} />
+          {children}
+        </main>
+      </div>
+    </AdminShell>
   );
 }

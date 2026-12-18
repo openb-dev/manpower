@@ -152,7 +152,7 @@ export default function EmployeeBookPage() {
         ))}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200">
         {loading ? (
           <div className="p-8 text-center text-slate-500 font-medium">Loading employee records...</div>
         ) : employees.length === 0 ? (
@@ -160,19 +160,19 @@ export default function EmployeeBookPage() {
             {listError || "No employee records found."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="rounded-xl">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
                 <tr>
-                  <th className="p-4">Employee no.</th>
-                  <th className="p-4">Name</th>
-                  <th className="p-4">Category</th>
-                  <th className="p-4">Job</th>
-                  <th className="p-4">Site</th>
-                  <th className="p-4">Salary</th>
-                  <th className="p-4">Aadhaar</th>
-                  <th className="p-4">Stage</th>
-                  <th className="p-4 text-right">Open</th>
+                  <th className="p-4 bg-slate-50">Employee no.</th>
+                  <th className="p-4 bg-slate-50">Name</th>
+                  <th className="p-4 bg-slate-50">Category</th>
+                  <th className="p-4 bg-slate-50">Job</th>
+                  <th className="p-4 bg-slate-50">Site</th>
+                  <th className="p-4 bg-slate-50">Salary</th>
+                  <th className="p-4 bg-slate-50">Aadhaar</th>
+                  <th className="p-4 bg-slate-50">Stage</th>
+                  <th className="p-4 text-right bg-slate-50">View</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -226,7 +226,7 @@ export default function EmployeeBookPage() {
                         onClick={() => openEmployee(emp)}
                         className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded"
                       >
-                        Open
+                        View
                       </button>
                       {emp.status === "ACTIVE" && (
                         <button
@@ -249,9 +249,9 @@ export default function EmployeeBookPage() {
 
       {/* PROFILE DRAWER / MODAL */}
       {selectedEmployee && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:overflow-visible print:block">
-          <div className="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 print:max-w-none print:max-h-none print:shadow-none print:rounded-none print:p-0 print:overflow-visible">
-            <div className="flex items-center justify-between border-b pb-4 mb-4 no-print">
+        <div className="fixed inset-0 z-50 bg-black/50 print:static print:bg-white print:p-0 print:overflow-visible print:block">
+          <div className="fixed left-1/2 top-1/2 z-[51] flex h-[min(92dvh,56rem)] w-[min(56rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white shadow-xl print:static print:left-auto print:top-auto print:h-auto print:w-full print:max-w-none print:translate-x-0 print:translate-y-0 print:rounded-none print:shadow-none print:overflow-visible">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-white no-print">
               <div>
                 <span className="text-xs font-mono font-bold text-blue-600">{selectedEmployee.employeeCode}</span>
                 <h2 className="text-xl font-bold text-slate-900">{selectedEmployee.fullName}</h2>
@@ -283,67 +283,79 @@ export default function EmployeeBookPage() {
               </div>
             </div>
 
-            <ApplicantPaperForm person={selectedEmployee} company={{ slug: companySlug }} />
+            <div className="flex-1 min-h-0 overflow-y-auto p-6 print:overflow-visible print:p-0">
+              <ApplicantPaperForm person={selectedEmployee} company={{ slug: companySlug }} />
 
-            <div className="grid grid-cols-2 gap-3 text-sm mt-6 no-print">
-              <div>
-                <span className="text-xs text-slate-400 block">Category</span>
-                <span className="font-semibold text-slate-800">
-                  {employmentCategoryLabel(selectedEmployee.employmentCategory)}
-                  {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
-                  selectedEmployee.subContract?.name
-                    ? ` · ${selectedEmployee.subContract.name}`
-                    : ""}
-                  {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
-                  selectedEmployee.wageBasis
-                    ? ` · ${wageBasisLabel(selectedEmployee.wageBasis)}`
-                    : ""}
-                </span>
+              <div className="grid grid-cols-2 gap-3 text-sm mt-6 no-print">
+                <div>
+                  <span className="text-xs text-slate-400 block">Category</span>
+                  <span className="font-semibold text-slate-800">
+                    {employmentCategoryLabel(selectedEmployee.employmentCategory)}
+                    {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
+                    selectedEmployee.subContract?.name
+                      ? ` · ${selectedEmployee.subContract.name}`
+                      : ""}
+                    {selectedEmployee.employmentCategory === "SUB_CONTRACTUAL" &&
+                    selectedEmployee.wageBasis
+                      ? ` · ${wageBasisLabel(selectedEmployee.wageBasis)}`
+                      : ""}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Mobile</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.mobile}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Aadhaar</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.aadhaarDisplay}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">PAN</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.pan || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">UAN / PF</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.uan || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">ESIC IP</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.esicNo || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Bank Account</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.bankAccountNo || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Bank IFSC</span>
+                  <span className="font-semibold text-slate-800">{selectedEmployee.bankIfsc || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Joining Date</span>
+                  <span className="font-semibold text-slate-800">
+                    {formatDateDmy(selectedEmployee.joiningDate)}
+                  </span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-xs text-slate-400 block">Duty site</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedEmployee.site?.name || selectedEmployee.formData?.shortlistSiteName || "—"}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-xs text-slate-400 block">Mobile</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.mobile}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">Aadhaar</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.aadhaarDisplay}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">PAN</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.pan || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">UAN / PF</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.uan || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">ESIC IP</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.esicNo || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">Bank Account</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.bankAccountNo || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">Bank IFSC</span>
-                <span className="font-semibold text-slate-800">{selectedEmployee.bankIfsc || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-xs text-slate-400 block">Joining Date</span>
-                <span className="font-semibold text-slate-800">
-                  {formatDateDmy(selectedEmployee.joiningDate)}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-xs text-slate-400 block">Duty site</span>
-                <span className="font-semibold text-slate-800">
-                  {selectedEmployee.site?.name || selectedEmployee.formData?.shortlistSiteName || "—"}
-                </span>
+
+              <div className="mt-6 no-print">
+                <AttachedDocuments person={selectedEmployee} />
               </div>
             </div>
 
-            <div className="mt-6 no-print">
-              <AttachedDocuments person={selectedEmployee} />
+            <div className="shrink-0 border-t border-slate-200 bg-slate-50 px-6 py-3 flex justify-end no-print">
+              <button
+                type="button"
+                onClick={() => setSelectedEmployee(null)}
+                className="px-4 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

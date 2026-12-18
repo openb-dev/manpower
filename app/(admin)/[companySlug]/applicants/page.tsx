@@ -518,7 +518,7 @@ export default function ApplicantBookPage() {
       ) : null}
 
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200">
         {loading ? (
           <div className="p-8 text-center text-slate-500 font-medium">Loading applicant records...</div>
         ) : applicants.length === 0 ? (
@@ -526,11 +526,11 @@ export default function ApplicantBookPage() {
             {listError || "No applicant records found for this filter."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="rounded-xl">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
                 <tr>
-                  <th className="p-3 w-10">
+                  <th className="p-3 w-10 bg-slate-50">
                     <label className="sr-only" htmlFor="select-all-applicants">
                       Select all applicants
                     </label>
@@ -543,18 +543,18 @@ export default function ApplicantBookPage() {
                       className="h-4 w-4 rounded-full border-slate-400 text-blue-600 accent-blue-600"
                     />
                   </th>
-                  <th className="p-3 whitespace-nowrap">Sl. No.</th>
-                  <th className="p-3">Applicant Name</th>
-                  <th className="p-3 whitespace-nowrap">Application ID</th>
-                  <th className="p-3">Job Category / Position Applied For</th>
-                  <th className="p-3">Site Location</th>
-                  <th className="p-3 whitespace-nowrap">Temporary ID (TID)</th>
-                  <th className="p-3 whitespace-nowrap">Mobile Number</th>
-                  <th className="p-3">Email</th>
-                  <th className="p-3 whitespace-nowrap">Aadhaar Number</th>
-                  <th className="p-3">Application Status</th>
-                  <th className="p-3 whitespace-nowrap">Date of Application</th>
-                  <th className="p-3 text-right">Action / Remarks</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Sl. No.</th>
+                  <th className="p-3 bg-slate-50">Applicant Name</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Application ID</th>
+                  <th className="p-3 bg-slate-50">Job Category / Position Applied For</th>
+                  <th className="p-3 bg-slate-50">Site Location</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Temporary ID (TID)</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Mobile Number</th>
+                  <th className="p-3 bg-slate-50">Email</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Aadhaar Number</th>
+                  <th className="p-3 bg-slate-50">Application Status</th>
+                  <th className="p-3 whitespace-nowrap bg-slate-50">Date of Application</th>
+                  <th className="p-3 text-right bg-slate-50">Action / Remarks</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -637,7 +637,7 @@ export default function ApplicantBookPage() {
                           }}
                           className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-md transition"
                         >
-                          Open
+                          View
                         </button>
                         <a
                           href={`/apply/${companySlug}?fill=admin&edit=${a.id}`}
@@ -667,10 +667,9 @@ export default function ApplicantBookPage() {
 
       {/* DETAIL MODAL */}
       {selectedApplicant && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-6 print:static print:bg-white print:p-0 print:overflow-visible print:block">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 print:max-w-none print:max-h-none print:shadow-none print:rounded-none print:border-0 print:overflow-visible">
-            {/* FIXED MODAL HEADER with Photo, Basic Info & Top Actions */}
-            <div className="shrink-0 p-3 sm:p-4 border-b border-slate-200 bg-white flex items-start justify-between gap-3 no-print">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs print:static print:bg-white print:p-0 print:overflow-visible print:block">
+          <div className="fixed left-1/2 top-1/2 z-[51] flex h-[min(92dvh,56rem)] w-[min(56rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl print:static print:left-auto print:top-auto print:h-auto print:w-full print:max-w-none print:translate-x-0 print:translate-y-0 print:rounded-none print:border-0 print:shadow-none print:overflow-visible">
+            <div className="shrink-0 border-b border-slate-200 bg-white p-3 sm:p-4 flex items-start justify-between gap-3 no-print">
               <div className="flex items-center gap-4">
                 <HeaderPhoto person={selectedApplicant} alt={selectedApplicant.fullName} />
                 <div>
@@ -789,7 +788,6 @@ export default function ApplicantBookPage() {
               </div>
             </div>
 
-            {/* SCROLLABLE BODY CONTENT */}
             <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-6 print:overflow-visible print:p-0">
               <ApplicantPaperForm person={selectedApplicant} company={{ slug: companySlug }} />
               {/* SECTION 1: PERSONAL & GENERAL DETAILS */}
@@ -1148,7 +1146,7 @@ export default function ApplicantBookPage() {
             {/* Remarks History */}
             <div className="mb-6 border-t pt-4 no-print">
               <h3 className="text-sm font-bold text-slate-800 mb-2">Remarks & Audit Log</h3>
-              <div className="space-y-2 mb-3 max-h-32 overflow-y-auto">
+              <div className="space-y-2 mb-3">
                 {selectedApplicant.remarks?.map((r: any) => (
                   <div key={r.id} className="text-xs p-2 bg-slate-50 rounded border border-slate-100">
                     <span className="font-semibold text-slate-800">{r.user?.name}: </span>
@@ -1184,7 +1182,6 @@ export default function ApplicantBookPage() {
             </div>
           </div>
 
-          {/* FIXED MODAL FOOTER — company admin has the same decide actions as Super Admin */}
           <div className="shrink-0 p-4 border-t border-slate-200 bg-slate-50 space-y-3 no-print">
             {pendingStatus && selectedApplicant.status !== "APPROVED" ? (
               <div className="space-y-3">
@@ -1361,7 +1358,7 @@ export default function ApplicantBookPage() {
               </div>
             )}
           </div>
-        </div>
+          </div>
       </div>
     )}
 
@@ -1429,7 +1426,7 @@ export default function ApplicantBookPage() {
                     </select>
                     {!subContracts.length ? (
                       <p className="mt-1 text-[11px] text-amber-700">
-                        No party names yet. Add one from the application form → Sub Contract.
+                        No party names yet. Add one from the application form → Sub-Contractor.
                       </p>
                     ) : null}
                   </div>

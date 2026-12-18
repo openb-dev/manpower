@@ -128,6 +128,16 @@ export function isManpowerRole(role?: { code?: string; name?: string } | null) {
   return role?.code === "MANPOWER" || text.includes("manpower");
 }
 
+export function isWorkerRole(role?: { code?: string; name?: string } | null) {
+  const text = `${role?.code || ""} ${role?.name || ""}`.toLowerCase();
+  return role?.code === "WORKER" || /\bworker\b/.test(text);
+}
+
+/** Roles that use GeM skill / profile / experience on Step 1. */
+export function isManpowerStyleRole(role?: { code?: string; name?: string } | null) {
+  return isManpowerRole(role);
+}
+
 export function sortGemProfiles<T extends { name: string }>(categories: T[]) {
   const order = new Map(GEM_MANPOWER_PROFILES.map((name, index) => [name, index]));
   return [...categories].sort((a, b) => (order.get(a.name) ?? 999) - (order.get(b.name) ?? 999));

@@ -20,7 +20,9 @@ import {
   GEM_MANPOWER_PROFILES,
   GEM_SKILL_CATEGORIES,
   isManpowerRole,
+  isManpowerStyleRole,
   isSecurityGuardRole,
+  isWorkerRole,
 } from "@/lib/gem";
 import { PasswordInput } from "@/components/PasswordInput";
 import ImageCropDialog from "@/components/ImageCropDialog";
@@ -659,6 +661,7 @@ function ApplyPageInner() {
     name: "",
     contactName: "",
     mobile: "",
+    mobile2: "",
     email: "",
     gstin: "",
     address: "",
@@ -1514,7 +1517,11 @@ function ApplyPageInner() {
       return;
     }
     if (!/^\d{10}$/.test(subContractForm.mobile)) {
-      setError("Please enter a valid 10-digit contact number.");
+      setError("Please enter the first 10-digit contact number.");
+      return;
+    }
+    if (!/^\d{10}$/.test(subContractForm.mobile2)) {
+      setError("Please enter the second 10-digit contact number.");
       return;
     }
     setSubContractSaving(true);
@@ -1537,6 +1544,7 @@ function ApplyPageInner() {
         name: "",
         contactName: "",
         mobile: "",
+        mobile2: "",
         email: "",
         gstin: "",
         address: "",
@@ -1572,75 +1580,56 @@ function ApplyPageInner() {
     if (!selectedRole?.id) return setError("Please select a trade.");
     if (!selectedCategory?.id) return setError("Please select a job category.");
 
-    // Validation checks
-    if (!form.name.trim()) return setError("Please enter your full name.");
-    if (!form.fatherOrHusband.trim()) return setError("Please enter your Father / Husband name.");
-    if (!form.dateOfBirth) return setError("Please enter your date of birth.");
-    if (!form.age) return setError("Please enter your age.");
-    if (!form.gender) return setError("Please select gender.");
-    if (!qualificationShown(form)) return setError("Please select your educational qualification.");
-    if (form.qualification === "Other" && !form.qualificationOther.trim()) {
-      return setError("Please enter your educational qualification.");
-    }
-    if (!form.educationFileName && !form.educationFile) {
-      return setError("Please upload your education qualification certificate.");
-    }
-    if (!form.experienceType) return setError("Please select Fresher or Experienced.");
-    const filledJobs = jobList(form.workHistory).filter((job) =>
-      [job.employer, job.job, job.from, job.to].some((part) => String(part || "").trim())
-    );
-    if (form.experienceType === "EXPERIENCED") {
-      if (!form.previousEmployer.trim() || form.previousEmployer.trim().toUpperCase() === "NONE") {
-        return setError("Please enter previous employer name.");
-      }
-      if (filledJobs.length === 0) return setError("Please add at least one work experience.");
-      const incompleteJob = filledJobs.find((job, idx) => {
-        const employer = String(idx === 0 ? form.previousEmployer || job.employer : job.employer).trim();
-        return !employer || !job.job.trim() || !job.from.trim() || !job.to.trim();
-      });
-      if (incompleteJob) return setError("Please complete every work experience row, or remove it.");
-    }
-    if (!form.identificationMark.trim()) return setError("Please enter your identification mark.");
-    if (!form.nationality.trim()) return setError("Please enter your nationality.");
-    if (!form.religion.trim()) return setError("Please select your religion.");
-    if (!form.reference.trim()) return setError("Please provide a reference name and relation.");
-    if (!String(form.referenceYears || "").trim()) {
-      return setError("Please enter how many years the reference person has known you.");
-    }
-    const heightValue = heightText(form);
-    if (!heightValue) return setError("Please enter your height.");
-    if (!form.weight.trim()) return setError("Please specify weight.");
-    if (!form.nominee.trim()) return setError("Please provide nominee name.");
-    if (!form.nomineeRelation.trim()) return setError("Please enter nominee relation.");
-    if (!form.photoName && !form.photo) return setError("Please upload a passport-size photo.");
+    const workerLiteSubmit = isWorkerRole(selectedRole);
 
+    if (!form.name.trim()) return setError("Please enter your full name.");
     const cleanMobile = form.mobile.replace(/\D/g, "").slice(-10);
     if (cleanMobile.length !== 10) return setError("Please enter a valid 10-digit mobile number.");
+
+    if (workerLiteSubmit) {
+      if (!form.presentAddress.trim()) return setError("Please enter address.");
+    } else {
+      if (!form.fatherOrHusband.trim()) return setError("Please enter your Father / Husband name.");
+      if (!form.dateOfBirth) return setError("Please enter your date of birth.");
+      if (!form.age) return setError("Please enter your age.");
+      if (!form.gender) return setError("Please select gender.");
+      if (!form.photoName && !form.photo) return setError("Please upload a passport-size photo.");
+    }
+
     const cleanEmergency = form.emergencyContact.replace(/\D/g, "").slice(-10);
-    if (cleanEmergency.length !== 10) return setError("Please enter a valid 10-digit emergency contact number.");
+    if (!workerLiteSubmit && cleanEmergency.length !== 10) {
+      return setError("Please enter a valid 10-digit emergency contact number.");
+    }
+    if (workerLiteSubmit && cleanEmergency && cleanEmergency.length !== 10) {
+      return setError("Emergency contact must be a valid 10-digit number, or leave it blank.");
+    }
     const applicantEmail = String(candidate?.email || form.email || "").trim().toLowerCase();
-    if (!applicantEmail.includes("@")) return setError("Please enter the applicant email address.");
+    if (!workerLiteSubmit && !applicantEmail.includes("@")) {
+      return setError("Please enter the applicant email address.");
+    }
     const preferredSiteName = dutySiteNameFromChoice(form.preferredSiteCode, form.preferredSiteOther);
 
-    if (!form.presentAddress.trim()) return setError("Please enter Vill. / Locality for present address.");
-    if (!form.presentPO.trim()) return setError("Please enter present P.O.");
-    if (!form.presentPS.trim()) return setError("Please enter present P.S.");
-    const presentPlaceErr = missingPlace(
-      "present address",
-      form.presentPin,
-      form.presentDistrict,
-      form.presentState,
-    );
-    if (presentPlaceErr) return setError(presentPlaceErr);
-    const permanent = form.sameAsPresent
+    if (!workerLiteSubmit) {
+      if (!form.presentAddress.trim()) return setError("Please enter Vill. / Locality for present address.");
+      if (!form.presentPO.trim()) return setError("Please enter present P.O.");
+      if (!form.presentPS.trim()) return setError("Please enter present P.S.");
+      const presentPlaceErr = missingPlace(
+        "present address",
+        form.presentPin,
+        form.presentDistrict,
+        form.presentState,
+      );
+      if (presentPlaceErr) return setError(presentPlaceErr);
+    }
+    const permanent = form.sameAsPresent || workerLiteSubmit
       ? {
           address: form.presentAddress,
-          po: form.presentPO,
-          ps: form.presentPS,
-          pin: form.presentPin,
-          district: form.presentDistrict,
-          state: form.presentState,
-          country: form.presentCountry,
+          po: form.presentPO || (workerLiteSubmit ? "NA" : form.presentPO),
+          ps: form.presentPS || (workerLiteSubmit ? "NA" : form.presentPS),
+          pin: form.presentPin || (workerLiteSubmit ? "000000" : form.presentPin),
+          district: form.presentDistrict || (workerLiteSubmit ? "NA" : form.presentDistrict),
+          state: form.presentState || (workerLiteSubmit ? "NA" : form.presentState),
+          country: form.presentCountry || DEFAULT_COUNTRY,
         }
       : {
           address: form.permanentAddress,
@@ -1651,24 +1640,92 @@ function ApplyPageInner() {
           state: form.permanentState,
           country: form.permanentCountry,
         };
-    if (!permanent.address.trim()) return setError("Please enter Vill. / Locality for permanent address.");
-    if (!permanent.po.trim()) return setError("Please enter permanent P.O.");
-    if (!permanent.ps.trim()) return setError("Please enter permanent P.S.");
-    const permanentPlaceErr = missingPlace(
-      "permanent address",
-      permanent.pin,
-      permanent.district,
-      permanent.state,
-    );
-    if (permanentPlaceErr) return setError(permanentPlaceErr);
+    if (!workerLiteSubmit) {
+      if (!permanent.address.trim()) return setError("Please enter Vill. / Locality for permanent address.");
+      if (!permanent.po.trim()) return setError("Please enter permanent P.O.");
+      if (!permanent.ps.trim()) return setError("Please enter permanent P.S.");
+      const permanentPlaceErr = missingPlace(
+        "permanent address",
+        permanent.pin,
+        permanent.district,
+        permanent.state,
+      );
+      if (permanentPlaceErr) return setError(permanentPlaceErr);
+    }
 
     const cleanAadhaar = form.aadhaar.replace(/\D/g, "");
-    if (cleanAadhaar.length !== 12) return setError("Aadhaar number must be exactly 12 digits.");
-
     const cleanPan = form.pan.trim().toUpperCase();
-    if (!cleanPan) return setError("Please enter your PAN card number.");
-    if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
-      return setError("Invalid PAN format. Must be 10 characters (e.g. ABCDE1234F).");
+    if (!workerLiteSubmit) {
+      if (cleanAadhaar.length !== 12) return setError("Aadhaar number must be exactly 12 digits.");
+      if (!cleanPan) return setError("Please enter your PAN card number.");
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
+        return setError("Invalid PAN format. Must be 10 characters (e.g. ABCDE1234F).");
+      }
+      if (!form.aadhaarFileName && !form.aadhaarFile) return setError("Please upload your Aadhaar document.");
+      if (!form.panFileName && !form.panFile) return setError("Please upload your PAN card document.");
+      if (!form.declarationAccepted) {
+        return setError("You must read and accept the official Declaration.");
+      }
+      if (!form.termsAccepted) {
+        return setError("You must read and accept the official Terms and Conditions.");
+      }
+    } else {
+      if (cleanAadhaar && cleanAadhaar.length !== 12) {
+        return setError("Aadhaar number must be exactly 12 digits, or leave it blank.");
+      }
+      if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
+        return setError("Invalid PAN format. Must be 10 characters (e.g. ABCDE1234F), or leave it blank.");
+      }
+    }
+
+    // Full form required fields (Security Guard / Manpower — not Worker)
+    const filledJobs = jobList(form.workHistory).filter((job) =>
+      [job.employer, job.job, job.from, job.to].some((part) => String(part || "").trim()),
+    );
+    if (!workerLiteSubmit) {
+      if (!qualificationShown(form)) return setError("Please select your educational qualification.");
+      if (form.qualification === "Other" && !form.qualificationOther.trim()) {
+        return setError("Please enter your educational qualification.");
+      }
+      if (!form.educationFileName && !form.educationFile) {
+        return setError("Please upload your education qualification certificate.");
+      }
+      if (!form.experienceType) return setError("Please select Fresher or Experienced.");
+      if (form.experienceType === "EXPERIENCED") {
+        if (!form.previousEmployer.trim() || form.previousEmployer.trim().toUpperCase() === "NONE") {
+          return setError("Please enter previous employer name.");
+        }
+        if (filledJobs.length === 0) return setError("Please add at least one work experience.");
+        const incompleteJob = filledJobs.find((job, idx) => {
+          const employer = String(idx === 0 ? form.previousEmployer || job.employer : job.employer).trim();
+          return !employer || !job.job.trim() || !job.from.trim() || !job.to.trim();
+        });
+        if (incompleteJob) return setError("Please complete every work experience row, or remove it.");
+      }
+      if (!form.identificationMark.trim()) return setError("Please enter your identification mark.");
+      if (!form.nationality.trim()) return setError("Please enter your nationality.");
+      if (!form.religion.trim()) return setError("Please select your religion.");
+      if (!form.reference.trim()) return setError("Please provide a reference name and relation.");
+      if (!String(form.referenceYears || "").trim()) {
+        return setError("Please enter how many years the reference person has known you.");
+      }
+      if (!heightText(form)) return setError("Please enter your height.");
+      if (!form.weight.trim()) return setError("Please specify weight.");
+      if (!form.nominee.trim()) return setError("Please provide nominee name.");
+      if (!form.nomineeRelation.trim()) return setError("Please enter nominee relation.");
+      if (!form.gunLicence.trim()) return setError("Please enter Gun Licence Number (use NA if not applicable).");
+      if (!form.gunNo.trim()) return setError("Please enter Gun Serial Number (use NA if not applicable).");
+      if (!form.uan.trim()) return setError("Please enter PF UAN (use NA if not allotted).");
+      if (!form.esiIp.trim()) return setError("Please enter ESI IP No. (use NA if not allotted).");
+      if (!form.preferredDispensary.trim()) {
+        return setError("Please enter preferred ESI dispensary (use NA if not allotted).");
+      }
+      if (!form.policeStatus) return setError("Please select police verification status.");
+      if (form.policeStatus === "verified" && !form.policeFileName && !form.policeFile) {
+        return setError("Please upload the police verification document.");
+      }
+      if (!form.includeFamily) return setError("Please select Yes or No for family member details.");
+      if (!form.uploadBankDetails) return setError("Please select Yes or No for bank details.");
     }
 
     const isExServiceman = isExServicemanCategory(selectedRole, selectedCategory);
@@ -1684,23 +1741,17 @@ function ApplyPageInner() {
         return setError("Please enter Discharge Book No.");
       }
     }
-    if (!form.gunLicence.trim()) return setError("Please enter Gun Licence Number (use NA if not applicable).");
-    if (!form.gunNo.trim()) return setError("Please enter Gun Serial Number (use NA if not applicable).");
+
+    const heightValue = heightText(form) || (workerLiteSubmit ? "NA" : "");
+    const experienceType =
+      form.experienceType || (workerLiteSubmit ? "FRESHER" : form.experienceType);
     const experienceSummary =
-      form.experienceType === "FRESHER"
+      experienceType === "FRESHER"
         ? "Fresher"
         : filledJobs.map((job) => `${job.job} at ${job.employer} (${job.from} to ${job.to})`).join("; ");
     const previousEmployer =
-      form.experienceType === "FRESHER" ? "None" : form.previousEmployer.trim() || filledJobs[0]?.employer || "None";
-    if (!form.uan.trim()) return setError("Please enter PF UAN (use NA if not allotted).");
-    if (!form.esiIp.trim()) return setError("Please enter ESI IP No. (use NA if not allotted).");
-    if (!form.preferredDispensary.trim()) return setError("Please enter preferred ESI dispensary (use NA if not allotted).");
-    if (!form.policeStatus) return setError("Please select police verification status.");
-    if (form.policeStatus === "verified" && !form.policeFileName && !form.policeFile) {
-      return setError("Please upload the police verification document.");
-    }
+      experienceType === "FRESHER" ? "None" : form.previousEmployer.trim() || filledJobs[0]?.employer || "None";
 
-    if (!form.includeFamily) return setError("Please select Yes or No for family member details.");
     const filledFamily =
       form.includeFamily === "YES"
         ? (form.family || [])
@@ -1721,11 +1772,13 @@ function ApplyPageInner() {
           !member.aadhaar.trim() ||
           member.contactNo.length !== 10,
       );
-      if (incompleteFamily) return setError("Please complete the family row you started, including contact no., or remove it.");
+      if (incompleteFamily) {
+        return setError("Please complete the family row you started, including contact no., or remove it.");
+      }
     }
 
-    if (!form.uploadBankDetails) return setError("Please select Yes or No for bank details.");
-    const wantsBank = form.uploadBankDetails === "YES";
+    const uploadBankDetails = form.uploadBankDetails || (workerLiteSubmit ? "NO" : form.uploadBankDetails);
+    const wantsBank = uploadBankDetails === "YES";
     if (wantsBank) {
       if (!form.bankName.trim()) return setError("Please enter bank name.");
       if (!form.accountNo.trim()) return setError("Please enter bank account number.");
@@ -1736,15 +1789,13 @@ function ApplyPageInner() {
       }
     }
 
-    if (!form.aadhaarFileName && !form.aadhaarFile) return setError("Please upload your Aadhaar document.");
-    if (!form.panFileName && !form.panFile) return setError("Please upload your PAN card document.");
-
-    if (!form.declarationAccepted) {
-      return setError("You must read and accept the official Declaration.");
-    }
-    if (!form.termsAccepted) {
-      return setError("You must read and accept the official Terms and Conditions.");
-    }
+    const gunLicence = form.gunLicence.trim() || (workerLiteSubmit ? "NA" : form.gunLicence.trim());
+    const gunNo = form.gunNo.trim() || (workerLiteSubmit ? "NA" : form.gunNo.trim());
+    const uan = form.uan.trim() || (workerLiteSubmit ? "NA" : form.uan.trim());
+    const esiIp = form.esiIp.trim() || (workerLiteSubmit ? "NA" : form.esiIp.trim());
+    const preferredDispensary =
+      form.preferredDispensary.trim() || (workerLiteSubmit ? "NA" : form.preferredDispensary.trim());
+    const includeFamily = form.includeFamily || (workerLiteSubmit ? "NO" : form.includeFamily);
 
     if (draftSavePromiseRef.current) {
       await draftSavePromiseRef.current;
@@ -1777,35 +1828,43 @@ function ApplyPageInner() {
         roleCategoryId: selectedCategory?.id,
         fullName: form.name.trim(),
         mobile: cleanMobile,
-        email: applicantEmail,
+        email: workerLiteSubmit
+          ? applicantEmail.includes("@")
+            ? applicantEmail
+            : ""
+          : applicantEmail,
         fatherOrHusband: form.fatherOrHusband.trim(),
         dateOfBirth: form.dateOfBirth,
-        gender: form.gender || "MALE",
-        presentAddress: indianAddressLine({
-          locality: form.presentAddress,
-          po: form.presentPO,
-          ps: form.presentPS,
-          district: form.presentDistrict,
-          state: form.presentState,
-          pin: form.presentPin,
-          country: form.presentCountry,
-        }),
-        permanentAddress: indianAddressLine({
-          locality: permanent.address,
-          po: permanent.po,
-          ps: permanent.ps,
-          district: permanent.district,
-          state: permanent.state,
-          pin: permanent.pin,
-          country: permanent.country,
-        }),
-        aadhaarNumber: cleanAadhaar,
-        panNumber: cleanPan,
+        gender: form.gender || (workerLiteSubmit ? undefined : "MALE"),
+        presentAddress: workerLiteSubmit
+          ? form.presentAddress.trim()
+          : indianAddressLine({
+              locality: form.presentAddress,
+              po: form.presentPO,
+              ps: form.presentPS,
+              district: form.presentDistrict,
+              state: form.presentState,
+              pin: form.presentPin,
+              country: form.presentCountry,
+            }),
+        permanentAddress: workerLiteSubmit
+          ? form.presentAddress.trim()
+          : indianAddressLine({
+              locality: permanent.address,
+              po: permanent.po,
+              ps: permanent.ps,
+              district: permanent.district,
+              state: permanent.state,
+              pin: permanent.pin,
+              country: permanent.country,
+            }),
+        aadhaarNumber: workerLiteSubmit ? cleanAadhaar || "" : cleanAadhaar,
+        panNumber: workerLiteSubmit ? cleanPan || "" : cleanPan,
         exServiceNo: isExServiceman ? form.exServiceNo.trim() : "NA",
-        armsLicenseNo: form.gunLicence.trim(),
+        armsLicenseNo: gunLicence,
         formData: {
           ...formDataWithoutFiles(form),
-          qualification: qualificationShown(form),
+          qualification: qualificationShown(form) || (workerLiteSubmit ? "NA" : ""),
           permanentAddress: permanent.address,
           permanentPO: permanent.po,
           permanentPS: permanent.ps,
@@ -1818,23 +1877,25 @@ function ApplyPageInner() {
           exDischargeDate: isExServiceman ? form.exDischargeDate : "",
           exDischargeBook: isExServiceman ? form.exDischargeBook.trim() : "NA",
           height: heightValue,
-          experienceType: form.experienceType,
+          gunLicence,
+          gunNo,
+          experienceType,
           experience: experienceSummary,
-          workHistory: form.experienceType === "EXPERIENCED" ? filledJobs : [],
+          workHistory: experienceType === "EXPERIENCED" ? filledJobs : [],
           previousEmployer,
           emergencyContact: cleanEmergency,
           preferredSiteCode: form.preferredSiteCode,
           preferredSiteOther: form.preferredSiteCode === OTHER_SITE_VALUE ? form.preferredSiteOther.trim() : "",
           preferredSiteName,
-          uan: form.uan.trim(),
-          esiIp: form.esiIp.trim(),
-          preferredDispensary: form.preferredDispensary.trim(),
+          uan,
+          esiIp,
+          preferredDispensary,
           nomineeRelation: form.nomineeRelation.trim(),
           otherQualification: form.otherQualification.trim(),
           characterCertificate: form.otherQualification.trim(),
-          includeFamily: form.includeFamily,
+          includeFamily,
           family: filledFamily,
-          uploadBankDetails: form.uploadBankDetails,
+          uploadBankDetails,
           referenceYears: String(form.referenceYears || "").trim(),
           skillCategory: form.skillCategory,
           gemProfile: form.gemProfile === "Others" ? form.otherCategory.trim() || "Others" : form.gemProfile,
@@ -1848,6 +1909,7 @@ function ApplyPageInner() {
           joiningTerms: Boolean(form.declarationAccepted && form.termsAccepted),
           termsVersion: JOINING_VERSION,
           submittedAt: new Date().toISOString(),
+          workerLite: workerLiteSubmit,
         },
         documents: documentsPayload.map(({ docType, fileName }) => ({ docType, fileName })),
       };
@@ -2165,9 +2227,13 @@ function ApplyPageInner() {
   })();
   const guardRole = company?.jobRoles.find((role) => isSecurityGuardRole(role)) || null;
   const manpowerRole = company?.jobRoles.find((role) => isManpowerRole(role)) || null;
-  const manpowerCategories = manpowerRole?.categories || [];
-  const manpowerOthers =
-    manpowerCategories.find((cat) => String(cat.code).toUpperCase() === "OTHERS") || manpowerCategories[0] || null;
+  const workerRole = company?.jobRoles.find((role) => isWorkerRole(role)) || null;
+  const manpowerStyleCategories = manpowerRole?.categories || [];
+  const manpowerStyleOthers =
+    manpowerStyleCategories.find((cat) => String(cat.code).toUpperCase() === "OTHERS") ||
+    manpowerStyleCategories[0] ||
+    null;
+  const workerLite = isWorkerRole(selectedRole);
 
   return (
     <div className="apply-shell min-h-screen text-slate-800 flex flex-col">
@@ -2763,7 +2829,7 @@ function ApplyPageInner() {
                   </p>
                   <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Select trade / category</h2>
                   <p className="text-xs text-blue-100/90 mt-1.5">
-                    Choose Security Guard, Manpower, or Sub Contract.
+                    Choose Security Guard, Manpower, Worker, or Sub-Contractor.
                   </p>
                 </div>
                 <div className="p-6 sm:p-8 space-y-6">
@@ -2797,8 +2863,8 @@ function ApplyPageInner() {
                   ) : null}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {[guardRole, manpowerRole].filter(Boolean).map((role) => {
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {[guardRole, manpowerRole, workerRole].filter(Boolean).map((role) => {
                     const selected = !subContractMode && selectedRole?.id === role?.id;
                     return (
                       <button
@@ -2826,7 +2892,9 @@ function ApplyPageInner() {
                         <p className="text-xs text-slate-500 mt-1">
                           {isSecurityGuardRole(role)
                             ? "Civilian, Ex-serviceman, Lady Guard, Gunman, Others"
-                            : "Office, trades, helpers and other manpower work"}
+                            : isWorkerRole(role)
+                              ? "Simple registration — name, phone and address"
+                              : "Office, trades, helpers and other manpower work"}
                         </p>
                       </button>
                     );
@@ -2846,7 +2914,7 @@ function ApplyPageInner() {
                         : "border-slate-200 bg-white hover:border-blue-300"
                     }`}
                   >
-                    <div className="text-sm font-bold text-slate-900">Sub Contract</div>
+                    <div className="text-sm font-bold text-slate-900">Sub-Contractor</div>
                     <p className="text-xs text-slate-500 mt-1">
                       Add a contractor party name for sub-contractual staff
                     </p>
@@ -2900,7 +2968,7 @@ function ApplyPageInner() {
                   </div>
                 ) : null}
 
-                {!subContractMode && isManpowerRole(selectedRole) ? (
+                {!subContractMode && isManpowerStyleRole(selectedRole) ? (
                   <div className="space-y-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -2921,16 +2989,17 @@ function ApplyPageInner() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Manpower profile <span className="text-red-600">*</span>
+                        {isWorkerRole(selectedRole) ? "Worker profile" : "Manpower profile"}{" "}
+                        <span className="text-red-600">*</span>
                       </label>
                       <select
                         value={form.gemProfile}
                         onChange={(e) => {
                           const gemProfile = e.target.value;
                           const match =
-                            manpowerCategories.find((cat) => cat.name === gemProfile) ||
-                            (gemProfile === "Others" ? manpowerOthers : null) ||
-                            manpowerOthers;
+                            manpowerStyleCategories.find((cat) => cat.name === gemProfile) ||
+                            (gemProfile === "Others" ? manpowerStyleOthers : null) ||
+                            manpowerStyleOthers;
                           setForm({
                             ...form,
                             gemProfile,
@@ -2994,7 +3063,20 @@ function ApplyPageInner() {
                       setStep("FORM");
                       return;
                     }
-                    if (!selectedRole) return setError("Please select Security Guard, Manpower, or Sub Contract.");
+                    if (!selectedRole) {
+                      return setError("Please select Security Guard, Manpower, Worker, or Sub-Contractor.");
+                    }
+                    if (isWorkerRole(selectedRole)) {
+                      const category =
+                        workerRole?.categories?.find((cat) => String(cat.code).toUpperCase() === "OTHERS") ||
+                        workerRole?.categories?.[0] ||
+                        null;
+                      if (!category) return setError("Worker category is not set up yet. Please refresh and try again.");
+                      setSelectedCategory(category);
+                      setError("");
+                      setStep("FORM");
+                      return;
+                    }
                     if (isSecurityGuardRole(selectedRole) && !selectedCategory) {
                       return setError("Please select a Security Guard category.");
                     }
@@ -3002,23 +3084,35 @@ function ApplyPageInner() {
                       return setError("Please type the category for Others.");
                     }
                     let nextCategory = selectedCategory;
-                    if (isManpowerRole(selectedRole)) {
+                    if (isManpowerStyleRole(selectedRole)) {
                       if (!form.skillCategory) return setError("Please select skill category.");
-                      if (!form.gemProfile) return setError("Please select a manpower profile.");
+                      if (!form.gemProfile) {
+                        return setError(
+                          isWorkerRole(selectedRole)
+                            ? "Please select a worker profile."
+                            : "Please select a manpower profile.",
+                        );
+                      }
                       if (form.gemProfile === "Others" && !form.otherCategory.trim()) {
                         return setError("Please type the category for Others.");
                       }
                       if (!form.gemExperience) return setError("Please select experience.");
                       const category =
                         selectedCategory ||
-                        manpowerCategories.find((cat) => cat.name === form.gemProfile) ||
-                        manpowerOthers;
-                      if (!category) return setError("Please select a manpower profile.");
+                        manpowerStyleCategories.find((cat) => cat.name === form.gemProfile) ||
+                        manpowerStyleOthers;
+                      if (!category) {
+                        return setError(
+                          isWorkerRole(selectedRole)
+                            ? "Please select a worker profile."
+                            : "Please select a manpower profile.",
+                        );
+                      }
                       nextCategory = category;
                       setSelectedCategory(category);
                     }
                     const extra = (
-                      isManpowerRole(selectedRole)
+                      isManpowerStyleRole(selectedRole)
                         ? form.gemProfile === "Others"
                           ? form.otherCategory
                           : form.gemProfile
@@ -3049,7 +3143,7 @@ function ApplyPageInner() {
               </div>
             )}
 
-            {/* Step 2: Sub Contract party form */}
+            {/* Step 2: Sub-Contractor party form */}
             {step === "FORM" && subContractMode ? (
               <form onSubmit={handleSaveSubContract} className="apply-form space-y-5">
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] overflow-hidden">
@@ -3057,11 +3151,11 @@ function ApplyPageInner() {
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div>
                         <p className="text-[11px] uppercase tracking-[0.18em] text-blue-200 font-bold">
-                          Step 2 of 2 · Sub contract
+                          Step 2 of 2 · Sub-Contractor
                         </p>
-                        <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Add sub-contract party</h2>
+                        <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Add sub-contractor</h2>
                         <p className="text-xs text-blue-100/90 mt-1.5 max-w-xl">
-                          Party name and contact number are required. Fields with{" "}
+                          Party name and both contact numbers are required. Fields with{" "}
                           <span className="text-red-300 font-bold">*</span> must be filled.
                         </p>
                       </div>
@@ -3075,7 +3169,7 @@ function ApplyPageInner() {
                     </div>
                     <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1.5 text-xs font-semibold">
                       <span className="text-blue-200">Registering</span>
-                      <span className="truncate">Sub Contract party</span>
+                      <span className="truncate">Sub-Contractor</span>
                     </div>
                   </div>
 
@@ -3106,7 +3200,7 @@ function ApplyPageInner() {
                     </div>
                     <div>
                       <label className="text-xs font-bold text-slate-700 block mb-1">
-                        Contact No. <span className="text-red-600">*</span>
+                        Contact No. 1 <span className="text-red-600">*</span>
                       </label>
                       <input
                         required
@@ -3115,6 +3209,27 @@ function ApplyPageInner() {
                           setSubContractForm((f) => ({
                             ...f,
                             mobile: e.target.value.replace(/\D/g, "").slice(0, 10),
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                        inputMode="numeric"
+                        placeholder="10-digit mobile"
+                        minLength={10}
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                        Contact No. 2 <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        required
+                        value={subContractForm.mobile2}
+                        onChange={(e) =>
+                          setSubContractForm((f) => ({
+                            ...f,
+                            mobile2: e.target.value.replace(/\D/g, "").slice(0, 10),
                           }))
                         }
                         className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
@@ -3199,17 +3314,25 @@ function ApplyPageInner() {
 
             {/* Step 2: The Complete Application Form with ALL Details */}
             {step === "FORM" && !subContractMode && (
-              <form onSubmit={handleSubmitApplication} className="apply-form space-y-5">
+              <form
+                onSubmit={handleSubmitApplication}
+                noValidate={workerLite}
+                className="apply-form space-y-5"
+              >
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] overflow-hidden">
                   <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-blue-800 px-5 sm:px-7 py-5 text-white">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div>
                         <p className="text-[11px] uppercase tracking-[0.18em] text-blue-200 font-bold">
-                          Step 2 of 2 · Official application
+                          Step 2 of 2 · {workerLite ? "Worker registration" : "Official application"}
                         </p>
-                        <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Job application form</h2>
+                        <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">
+                          {workerLite ? "Worker registration form" : "Job application form"}
+                        </h2>
                         <p className="text-xs text-blue-100/90 mt-1.5 max-w-xl">
-                          Fill each box carefully. Fields with <span className="text-red-300 font-bold">*</span> must be filled.
+                          {workerLite
+                            ? "Required: full name, phone and address. Everything else is optional."
+                            : <>Fill each box carefully. Fields with <span className="text-red-300 font-bold">*</span> must be filled.</>}
                         </p>
                       </div>
                       <button
@@ -3224,7 +3347,7 @@ function ApplyPageInner() {
                       <span className="text-blue-200">Applying for</span>
                       <span className="truncate">
                         {selectedRole?.name}
-                        {isManpowerRole(selectedRole)
+                        {isManpowerStyleRole(selectedRole)
                           ? ` / ${form.gemProfile === "Others" ? form.otherCategory.trim() || "Others" : form.gemProfile || selectedCategory?.name || "Others"}`
                           : selectedCategory?.name
                             ? ` (${isOthersChoice(selectedCategory) ? form.otherCategory.trim() || "Others" : selectedCategory.name})`
@@ -3259,6 +3382,13 @@ function ApplyPageInner() {
                             : "This form is saved automatically while you type."}
                     </div>
                   )}
+                  {workerLite ? (
+                    <div className="px-5 sm:px-7 py-3 bg-sky-50 border-b border-sky-200 text-sky-950 text-xs">
+                      <span className="font-bold">Worker registration:</span> only{" "}
+                      <span className="font-semibold">full name, phone and address</span> are required.
+                      Aadhaar, PAN and all other details are optional.
+                    </div>
+                  ) : null}
                 </div>
 
                 {officeAdmin ? (
@@ -4654,14 +4784,15 @@ function ApplyPageInner() {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
                     {subContractMode
-                      ? "Sub-contract party saved"
+                      ? "Sub-Contractor saved"
                       : editApplicantId
                         ? "Application updated"
                         : "Application Successfully Submitted!"}
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
                     {subContractMode
-                      ? successMsg || "The contractor party is ready to use when making a sub-contractual employee."
+                      ? successMsg ||
+                        "The sub-contractor is listed under People → Sub-Contractor and ready when making a sub-contractual employee."
                       : officeAdmin
                         ? editApplicantId
                           ? "The form was updated and saved in the Applicant Book."

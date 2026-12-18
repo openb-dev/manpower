@@ -3,16 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, Users, CalendarCheck } from "lucide-react";
+import { ClipboardList, Users, Building2, CalendarCheck } from "lucide-react";
 
 interface HrmHeaderProps {
   companySlug: string;
-  activeTab: "applicants" | "employees" | "attendance";
+  activeTab: "applicants" | "employees" | "sub-contracts" | "attendance";
 }
 
 export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   const tabs: {
-    id: "applicants" | "employees" | "attendance";
+    id: "applicants" | "employees" | "sub-contracts" | "attendance";
     label: string;
     icon: LucideIcon;
     href: string;
@@ -33,6 +33,13 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       desc: "Permanent, contractual and sub-contractual staff.",
     },
     {
+      id: "sub-contracts",
+      label: "Sub-Contractor",
+      icon: Building2,
+      href: `/${companySlug}/sub-contracts`,
+      desc: "Parties registered from the application form.",
+    },
+    {
       id: "attendance",
       label: "Attendance",
       icon: CalendarCheck,
@@ -42,49 +49,29 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   ];
 
   return (
-    <div className="mb-4 sm:mb-6 bg-white border border-slate-200/90 rounded-2xl p-2 shadow-xs">
-      <div className="hidden sm:flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2 px-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">
-            People
-          </span>
-          <span className="text-xs text-slate-500 font-medium">
-            New forms, employees and attendance
-          </span>
-        </div>
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.id}
-              href={tab.href}
-              className={`flex items-center sm:items-start gap-2 sm:gap-3 p-2 sm:p-2.5 rounded-xl border transition min-h-10 shrink-0 ${
-                isActive
-                  ? "bg-blue-50/80 border-blue-300 text-blue-900"
-                  : "border-slate-200 sm:border-transparent bg-white hover:bg-slate-50 text-slate-700"
-              }`}
-            >
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                  isActive ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className={`text-xs font-bold leading-tight ${isActive ? "text-blue-900" : "text-slate-800"}`}>
-                  {tab.label}
-                </div>
-                <div className="hidden sm:block text-[11px] text-slate-500 truncate mt-0.5">{tab.desc}</div>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md mr-1">
+        People
+      </span>
+      {tabs.map((tab) => {
+        const isActive = activeTab === tab.id;
+        const Icon = tab.icon;
+        return (
+          <Link
+            key={tab.id}
+            href={tab.href}
+            title={tab.desc}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition min-h-9 ${
+              isActive
+                ? "bg-blue-600 border-blue-600 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+            {tab.label}
+          </Link>
+        );
+      })}
     </div>
   );
 }

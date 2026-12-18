@@ -527,21 +527,27 @@ function PlaceFields({
   );
 }
 
+function ReqStar({ on }: { on: boolean }) {
+  return on ? <span className="text-red-500">*</span> : null;
+}
+
 function YesNoRadios({
   name,
   label,
   value,
   onChange,
+  required = true,
 }: {
   name: string;
   label: string;
   value: string;
   onChange: (value: "YES" | "NO") => void;
+  required?: boolean;
 }) {
   return (
     <div>
       <p className="block text-xs font-bold text-slate-700 mb-2">
-        {label} <span className="text-red-500">*</span>
+        {label} {required ? <span className="text-red-500">*</span> : null}
       </p>
       <div className="apply-yesno flex flex-wrap gap-2">
         {(["YES", "NO"] as const).map((opt) => (
@@ -553,7 +559,7 @@ function YesNoRadios({
               checked={value === opt}
               onChange={() => onChange(opt)}
               className="w-4 h-4 border-slate-400 text-blue-600"
-              required
+              required={required}
             />
             {opt === "YES" ? "Yes" : "No"}
           </label>
@@ -2234,6 +2240,7 @@ function ApplyPageInner() {
     manpowerStyleCategories[0] ||
     null;
   const workerLite = isWorkerRole(selectedRole);
+  const needFull = !workerLite;
 
   return (
     <div className="apply-shell min-h-screen text-slate-800 flex flex-col">
@@ -3432,141 +3439,15 @@ function ApplyPageInner() {
                   </div>
                 )}
 
-                {workerLite ? (
-                  <>
-                    <FormSection
-                      no="1"
-                      title="Worker details"
-                      note="Only full name, phone and address are required. Everything else is optional."
-                    >
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Full Name <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={form.name}
-                            onChange={(e) => setForm({ ...form, name: e.target.value })}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
-                            placeholder="Full name"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Contact phone <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            required
-                            type="tel"
-                            maxLength={10}
-                            value={form.mobile}
-                            onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, "") })}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
-                            placeholder="10-digit mobile"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Email (optional)
-                          </label>
-                          <input
-                            type="email"
-                            value={candidate?.email || form.email}
-                            readOnly={Boolean(candidate?.email)}
-                            onChange={(e) => setForm({ ...form, email: e.target.value })}
-                            className={`w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white ${
-                              candidate?.email ? "bg-slate-50 text-slate-700" : ""
-                            }`}
-                            placeholder="optional@email.com"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Address <span className="text-red-500">*</span>
-                          </label>
-                          <textarea
-                            required
-                            rows={3}
-                            value={form.presentAddress}
-                            onChange={(e) => updatePresent("presentAddress", e.target.value)}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
-                            placeholder="House / street / village / town"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Father / Husband (optional)
-                          </label>
-                          <input
-                            type="text"
-                            value={form.fatherOrHusband}
-                            onChange={(e) => setForm({ ...form, fatherOrHusband: e.target.value })}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                            placeholder="Optional"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Date of birth (optional)
-                          </label>
-                          <input
-                            type="date"
-                            value={form.dateOfBirth}
-                            onChange={(e) => handleDobChange(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Aadhaar (optional)
-                          </label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={12}
-                            value={form.aadhaar}
-                            onChange={(e) => setForm({ ...form, aadhaar: e.target.value.replace(/\D/g, "").slice(0, 12) })}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
-                            placeholder="12 digits, optional"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            PAN (optional)
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={10}
-                            value={form.pan}
-                            onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase().slice(0, 10) })}
-                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white uppercase"
-                            placeholder="Optional"
-                          />
-                        </div>
-                      </div>
-                    </FormSection>
-
-                    <div className="sticky bottom-3 z-20 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur shadow-[0_12px_30px_-12px_rgba(15,23,42,0.45)] p-3 sm:p-4 space-y-2">
-                      <button
-                        type="submit"
-                        disabled={submitting || savingDraft || Boolean(compressingLabel)}
-                        className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-black py-3.5 rounded-xl shadow-md transition text-sm tracking-wide"
-                      >
-                        {submitting
-                          ? editApplicantId && !savedDraftId
-                            ? "Saving changes..."
-                            : "Submitting..."
-                          : editApplicantId && !savedDraftId
-                            ? "Save changes"
-                            : "Submit worker registration"}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                <FormSection no={sectionNos.personal} title="Personal details" note="Name, address, photo and basic particulars.">
+                <FormSection
+                  no={sectionNos.personal}
+                  title="Personal details"
+                  note={
+                    workerLite
+                      ? "Full Manpower-style form. Only name, phone and address are required; all other fields are optional."
+                      : "Name, address, photo and basic particulars."
+                  }
+                >
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2 grid gap-3 sm:grid-cols-[minmax(0,2.6fr)_minmax(9.2rem,0.72fr)_4.5rem_6.5rem]">
@@ -3585,10 +3466,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Date of Birth <span className="text-red-500">*</span>
+                          Date of Birth <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="date"
                           value={form.dateOfBirth}
                           onChange={(e) => handleDobChange(e.target.value)}
@@ -3597,10 +3478,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Age <span className="text-red-500">*</span>
+                          Age <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.age}
                           onChange={(e) => setForm({ ...form, age: e.target.value })}
@@ -3610,10 +3491,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Gender <span className="text-red-500">*</span>
+                          Gender <ReqStar on={needFull} />
                         </label>
                         <select
-                          required
+                          required={needFull}
                           value={form.gender}
                           onChange={(e) => setForm({ ...form, gender: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
@@ -3627,10 +3508,10 @@ function ApplyPageInner() {
 
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Father / Husband Name <span className="text-red-500">*</span>
+                        Father / Husband Name <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.fatherOrHusband}
                         onChange={(e) => setForm({ ...form, fatherOrHusband: e.target.value })}
@@ -3648,6 +3529,7 @@ function ApplyPageInner() {
                         value={form.presentAddress}
                         onChange={(value) => updatePresent("presentAddress", value)}
                         placeholder="House / street / locality"
+                        required
                       />
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <AddressInput
@@ -3655,18 +3537,21 @@ function ApplyPageInner() {
                           value={form.presentPO}
                           onChange={(value) => updatePresent("presentPO", value)}
                           placeholder="Post office"
+                          required={needFull}
                         />
                         <AddressInput
                           label="P.S."
                           value={form.presentPS}
                           onChange={(value) => updatePresent("presentPS", value)}
                           placeholder="Police station"
+                          required={needFull}
                         />
                       </div>
                       <PlaceFields
                         pin={form.presentPin}
                         district={form.presentDistrict}
                         state={form.presentState}
+                        required={needFull}
                         onPin={(value) => updatePresent("presentPin", value)}
                         onDistrict={(value) => updatePresent("presentDistrict", value)}
                         onState={(value) => updatePresent("presentState", value)}
@@ -3690,14 +3575,14 @@ function ApplyPageInner() {
 
                     <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                       <div className="text-xs font-black uppercase tracking-wide text-slate-800">
-                        Permanent address <span className="text-red-500">*</span>
+                        Permanent address <ReqStar on={needFull} />
                       </div>
                       <AddressInput
                         label="Vill. / Locality"
                         value={form.permanentAddress}
                         onChange={(value) => setForm({ ...form, permanentAddress: value, sameAsPresent: false })}
                         placeholder="Village / town / locality"
-                        required={!form.sameAsPresent}
+                        required={needFull && !form.sameAsPresent}
                         disabled={form.sameAsPresent}
                       />
                       <div className="grid grid-cols-2 gap-3">
@@ -3706,7 +3591,7 @@ function ApplyPageInner() {
                           value={form.permanentPO}
                           onChange={(value) => setForm({ ...form, permanentPO: value, sameAsPresent: false })}
                           placeholder="Post office"
-                          required={!form.sameAsPresent}
+                          required={needFull && !form.sameAsPresent}
                           disabled={form.sameAsPresent}
                         />
                         <AddressInput
@@ -3714,7 +3599,7 @@ function ApplyPageInner() {
                           value={form.permanentPS}
                           onChange={(value) => setForm({ ...form, permanentPS: value, sameAsPresent: false })}
                           placeholder="Police station"
-                          required={!form.sameAsPresent}
+                          required={needFull && !form.sameAsPresent}
                           disabled={form.sameAsPresent}
                         />
                       </div>
@@ -3722,7 +3607,7 @@ function ApplyPageInner() {
                         pin={form.permanentPin}
                         district={form.permanentDistrict}
                         state={form.permanentState}
-                        required={!form.sameAsPresent}
+                        required={needFull && !form.sameAsPresent}
                         disabled={form.sameAsPresent}
                         onPin={(value) => setForm({ ...form, permanentPin: value, sameAsPresent: false })}
                         onDistrict={(value) => setForm({ ...form, permanentDistrict: value, sameAsPresent: false })}
@@ -3732,10 +3617,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Educational Qualification <span className="text-red-500">*</span>
+                        Educational Qualification <ReqStar on={needFull} />
                       </label>
                       <select
-                        required
+                        required={needFull}
                         value={form.qualification}
                         onChange={(e) => setForm({ ...form, qualification: e.target.value })}
                         className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
@@ -3749,7 +3634,7 @@ function ApplyPageInner() {
                       </select>
                       {form.qualification === "Other" ? (
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.qualificationOther}
                           onChange={(e) => setForm({ ...form, qualificationOther: e.target.value })}
@@ -3758,12 +3643,12 @@ function ApplyPageInner() {
                         />
                       ) : null}
                       <label className="block text-[11px] font-semibold text-slate-600 mt-2 mb-1">
-                        Education qualification certificate <span className="text-red-500">*</span>
+                        Education qualification certificate <ReqStar on={needFull} />
                       </label>
                       <input
                         type="file"
                         accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"
-                        required={!form.educationFileName}
+                        required={needFull && !form.educationFileName}
                         onChange={(e) => handleFileUpload(e, "educationFile", "educationFileName")}
                         className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-800"
                       />
@@ -3826,10 +3711,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Identification Mark <span className="text-red-500">*</span>
+                        Identification Mark <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.identificationMark}
                         onChange={(e) => setForm({ ...form, identificationMark: e.target.value })}
@@ -3841,10 +3726,10 @@ function ApplyPageInner() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Nationality <span className="text-red-500">*</span>
+                          Nationality <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.nationality}
                           onChange={(e) => setForm({ ...form, nationality: e.target.value })}
@@ -3853,10 +3738,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Religion <span className="text-red-500">*</span>
+                          Religion <ReqStar on={needFull} />
                         </label>
                         <select
-                          required
+                          required={needFull}
                           value={form.religion}
                           onChange={(e) => setForm({ ...form, religion: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
@@ -3873,10 +3758,10 @@ function ApplyPageInner() {
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Reference (Name & Relation) <span className="text-red-500">*</span>
+                          Reference (Name & Relation) <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.reference}
                           onChange={(e) => setForm({ ...form, reference: e.target.value })}
@@ -3886,10 +3771,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Known since (years) <span className="text-red-500">*</span>
+                          Known since (years) <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           inputMode="numeric"
                           value={form.referenceYears}
@@ -3905,11 +3790,11 @@ function ApplyPageInner() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Height <span className="text-red-500">*</span>
+                          Height <ReqStar on={needFull} />
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
                           <select
-                            required
+                            required={needFull}
                             value={form.heightUnit}
                             onChange={(e) => setForm({ ...form, heightUnit: e.target.value })}
                             className="px-2 py-2 border border-slate-300 rounded-lg text-sm bg-white"
@@ -3920,7 +3805,7 @@ function ApplyPageInner() {
                           {form.heightUnit === "cm" ? (
                             <div className="flex items-center gap-1.5">
                               <input
-                                required
+                                required={needFull}
                                 type="text"
                                 inputMode="decimal"
                                 value={form.heightCm}
@@ -3933,7 +3818,7 @@ function ApplyPageInner() {
                           ) : (
                             <div className="flex items-center gap-1.5">
                               <input
-                                required
+                                required={needFull}
                                 type="text"
                                 inputMode="numeric"
                                 value={form.heightFt}
@@ -3943,7 +3828,7 @@ function ApplyPageInner() {
                               />
                               <span className="text-xs font-semibold text-slate-600">ft</span>
                               <input
-                                required
+                                required={needFull}
                                 type="text"
                                 inputMode="numeric"
                                 value={form.heightInch}
@@ -3958,10 +3843,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Weight (kg) <span className="text-red-500">*</span>
+                          Weight (kg) <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.weight}
                           onChange={(e) => setForm({ ...form, weight: e.target.value })}
@@ -3974,10 +3859,10 @@ function ApplyPageInner() {
                     <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Nominee Name <span className="text-red-500">*</span>
+                          Nominee Name <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.nominee}
                           onChange={(e) => setForm({ ...form, nominee: e.target.value })}
@@ -3987,10 +3872,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Relation <span className="text-red-500">*</span>
+                          Relation <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.nomineeRelation}
                           onChange={(e) => setForm({ ...form, nomineeRelation: e.target.value })}
@@ -4014,12 +3899,12 @@ function ApplyPageInner() {
                       )}
                       <div className="flex-1 w-full">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Upload Passport-Size Photo <span className="text-red-500">*</span>
+                          Upload Passport-Size Photo <ReqStar on={needFull} />
                         </label>
                         <input
                           type="file"
                           accept="image/*"
-                          required={!form.photoName}
+                          required={needFull && !form.photoName}
                           onChange={(e) => handleFileUpload(e, "photo", "photoName")}
                           className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
                         />
@@ -4045,7 +3930,7 @@ function ApplyPageInner() {
                         Ex-Serviceman No. <span className="text-red-600">*</span>
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.exServiceNo === "NA" ? "" : form.exServiceNo}
                         onChange={(e) => setForm({ ...form, exServiceNo: e.target.value })}
@@ -4058,7 +3943,7 @@ function ApplyPageInner() {
                         Rank <span className="text-red-600">*</span>
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.exRank === "NA" ? "" : form.exRank}
                         onChange={(e) => setForm({ ...form, exRank: e.target.value })}
@@ -4071,7 +3956,7 @@ function ApplyPageInner() {
                         Discharge Date <span className="text-red-600">*</span>
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="date"
                         value={form.exDischargeDate}
                         onChange={(e) => setForm({ ...form, exDischargeDate: e.target.value })}
@@ -4083,7 +3968,7 @@ function ApplyPageInner() {
                         Discharge Book No. <span className="text-red-600">*</span>
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.exDischargeBook === "NA" ? "" : form.exDischargeBook}
                         onChange={(e) => setForm({ ...form, exDischargeBook: e.target.value })}
@@ -4104,7 +3989,7 @@ function ApplyPageInner() {
                           Gun Licence Number <span className="text-red-600">*</span>
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.gunLicence}
                           onChange={(e) => setForm({ ...form, gunLicence: e.target.value })}
@@ -4117,7 +4002,7 @@ function ApplyPageInner() {
                           Gun Serial Number <span className="text-red-600">*</span>
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.gunNo}
                           onChange={(e) => setForm({ ...form, gunNo: e.target.value })}
@@ -4134,7 +4019,7 @@ function ApplyPageInner() {
                   <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-4">
                     <div>
                       <p className="block text-xs font-bold text-slate-700 mb-2">
-                        Experience, if any <span className="text-red-500">*</span>
+                        Experience, if any <ReqStar on={needFull} />
                       </p>
                       <div className="apply-yesno flex flex-wrap gap-2">
                         {(["FRESHER", "EXPERIENCED"] as const).map((opt) => (
@@ -4153,7 +4038,7 @@ function ApplyPageInner() {
                                 }))
                               }
                               className="w-4 h-4 border-slate-400 text-blue-600"
-                              required
+                              required={needFull}
                             />
                             {opt === "FRESHER" ? "Fresher" : "Experienced"}
                           </label>
@@ -4164,10 +4049,10 @@ function ApplyPageInner() {
                     <div className="text-xs font-bold uppercase tracking-wide text-slate-800">Previous Employees Details</div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        a) Name of Previous Employer <span className="text-red-500">*</span>
+                        a) Name of Previous Employer <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         value={form.experienceType === "FRESHER" ? "None" : form.previousEmployer === "None" ? "" : form.previousEmployer}
                         readOnly={form.experienceType === "FRESHER"}
@@ -4188,7 +4073,7 @@ function ApplyPageInner() {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-3">
                           <label className="block text-xs font-bold text-slate-700">
-                            Work / post and period <span className="text-red-500">*</span>
+                            Work / post and period <ReqStar on={needFull} />
                           </label>
                           <button
                             type="button"
@@ -4218,7 +4103,7 @@ function ApplyPageInner() {
                                   Employer / company *
                                 </label>
                                 <input
-                                  required
+                                  required={needFull}
                                   type="text"
                                   value={job.employer}
                                   onChange={(e) => updateWorkJob(idx, "employer", e.target.value)}
@@ -4232,7 +4117,7 @@ function ApplyPageInner() {
                                 Work / post *
                               </label>
                               <input
-                                required
+                                required={needFull}
                                 type="text"
                                 value={job.job}
                                 onChange={(e) => updateWorkJob(idx, "job", e.target.value)}
@@ -4245,7 +4130,7 @@ function ApplyPageInner() {
                                 From *
                               </label>
                               <input
-                                required
+                                required={needFull}
                                 type="month"
                                 value={job.from}
                                 onChange={(e) => updateWorkJob(idx, "from", e.target.value)}
@@ -4257,7 +4142,7 @@ function ApplyPageInner() {
                                 To *
                               </label>
                               <input
-                                required
+                                required={needFull}
                                 type="month"
                                 value={job.to}
                                 onChange={(e) => updateWorkJob(idx, "to", e.target.value)}
@@ -4272,10 +4157,10 @@ function ApplyPageInner() {
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          b) UAN No. / PF (if allotted) <span className="text-red-500">*</span>
+                          b) UAN No. / PF (if allotted) <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.uan}
                           onChange={(e) => setForm({ ...form, uan: e.target.value })}
@@ -4285,10 +4170,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          c) ESI IP No. <span className="text-red-500">*</span>
+                          c) ESI IP No. <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.esiIp}
                           onChange={(e) => setForm({ ...form, esiIp: e.target.value })}
@@ -4298,10 +4183,10 @@ function ApplyPageInner() {
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Preferred ESI Dispensary <span className="text-red-500">*</span>
+                          Preferred ESI Dispensary <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.preferredDispensary}
                           onChange={(e) => setForm({ ...form, preferredDispensary: e.target.value })}
@@ -4333,10 +4218,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Email ID <span className="text-red-500">*</span>
+                        Email ID <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="email"
                         value={candidate?.email || form.email}
                         readOnly={Boolean(candidate?.email)}
@@ -4353,10 +4238,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Emergency contact no. <span className="text-red-500">*</span>
+                        Emergency contact no. <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="tel"
                         maxLength={10}
                         value={form.emergencyContact}
@@ -4399,10 +4284,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Aadhaar Number (12 Digits) <span className="text-red-500">*</span>
+                        Aadhaar Number (12 Digits) <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         maxLength={12}
                         value={form.aadhaar}
@@ -4414,10 +4299,10 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        PAN Card Number <span className="text-red-500">*</span>
+                        PAN Card Number <ReqStar on={needFull} />
                       </label>
                       <input
-                        required
+                        required={needFull}
                         type="text"
                         maxLength={10}
                         value={form.pan}
@@ -4432,7 +4317,7 @@ function ApplyPageInner() {
 
                 <FormSection no={sectionNos.family} title="Family members" note="Optional. Add family only if you want them on the form.">
 
-                  <YesNoRadios
+                  <YesNoRadios required={needFull}
                     name="includeFamily"
                     label="Do you want to add family member details?"
                     value={form.includeFamily}
@@ -4463,10 +4348,10 @@ function ApplyPageInner() {
                           ) : null}
                           <div>
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                              {idx + 1}. Member Name <span className="text-red-500">*</span>
+                              {idx + 1}. Member Name <ReqStar on={needFull} />
                             </label>
                             <input
-                              required
+                              required={needFull}
                               type="text"
                               placeholder="Full Name"
                               value={member.name}
@@ -4476,10 +4361,10 @@ function ApplyPageInner() {
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                              Relation <span className="text-red-500">*</span>
+                              Relation <ReqStar on={needFull} />
                             </label>
                             <input
-                              required
+                              required={needFull}
                               type="text"
                               placeholder="e.g. Father, Mother, Spouse, Son"
                               value={member.relation}
@@ -4489,10 +4374,10 @@ function ApplyPageInner() {
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                              Date of Birth <span className="text-red-500">*</span>
+                              Date of Birth <ReqStar on={needFull} />
                             </label>
                             <input
-                              required
+                              required={needFull}
                               type="date"
                               value={member.dateOfBirth}
                               onChange={(e) => updateFamilyMember(idx, "dateOfBirth", e.target.value)}
@@ -4501,10 +4386,10 @@ function ApplyPageInner() {
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                              Aadhaar No. <span className="text-red-500">*</span>
+                              Aadhaar No. <ReqStar on={needFull} />
                             </label>
                             <input
-                              required
+                              required={needFull}
                               type="text"
                               maxLength={12}
                               placeholder="12 digits"
@@ -4515,10 +4400,10 @@ function ApplyPageInner() {
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                              Contact no. <span className="text-red-500">*</span>
+                              Contact no. <ReqStar on={needFull} />
                             </label>
                             <input
-                              required
+                              required={needFull}
                               type="tel"
                               maxLength={10}
                               placeholder="10-digit mobile"
@@ -4548,7 +4433,7 @@ function ApplyPageInner() {
                 </FormSection>
 
                 <FormSection no={sectionNos.bank} title="Bank account" note="You may fill this now, or after you are selected.">
-                  <YesNoRadios
+                  <YesNoRadios required={needFull}
                     name="uploadBankDetails"
                     label="Willing to upload bank details now?"
                     value={form.uploadBankDetails}
@@ -4576,10 +4461,10 @@ function ApplyPageInner() {
                     <div className="grid gap-4 sm:grid-cols-2 p-4 bg-slate-50 border border-slate-200 rounded-xl">
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Bank name <span className="text-red-500">*</span>
+                          Bank name <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.bankName}
                           onChange={(e) => setForm({ ...form, bankName: e.target.value })}
@@ -4589,10 +4474,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Account number <span className="text-red-500">*</span>
+                          Account number <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.accountNo}
                           onChange={(e) => setForm({ ...form, accountNo: e.target.value.replace(/\D/g, "") })}
@@ -4602,10 +4487,10 @@ function ApplyPageInner() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          IFSC code <span className="text-red-500">*</span>
+                          IFSC code <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.ifsc}
                           onChange={(e) => setForm({ ...form, ifsc: e.target.value.toUpperCase() })}
@@ -4615,10 +4500,10 @@ function ApplyPageInner() {
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Branch name &amp; address <span className="text-red-500">*</span>
+                          Branch name &amp; address <ReqStar on={needFull} />
                         </label>
                         <input
-                          required
+                          required={needFull}
                           type="text"
                           value={form.branchName}
                           onChange={(e) => setForm({ ...form, branchName: e.target.value })}
@@ -4628,7 +4513,7 @@ function ApplyPageInner() {
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Bank passbook / cancelled cheque <span className="text-red-500">*</span>
+                          Bank passbook / cancelled cheque <ReqStar on={needFull} />
                         </label>
                         <input
                           type="file"
@@ -4667,10 +4552,10 @@ function ApplyPageInner() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Police Verification Status <span className="text-red-500">*</span>
+                        Police Verification Status <ReqStar on={needFull} />
                       </label>
                       <select
-                        required
+                        required={needFull}
                         value={form.policeStatus}
                         onChange={(e) => setForm({ ...form, policeStatus: e.target.value })}
                         className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white"
@@ -4682,7 +4567,7 @@ function ApplyPageInner() {
                       {form.policeStatus === "verified" ? (
                         <div className="mt-3">
                           <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            Police verification document <span className="text-red-500">*</span>
+                            Police verification document <ReqStar on={needFull} />
                           </label>
                           <input
                             type="file"
@@ -4731,12 +4616,12 @@ function ApplyPageInner() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                       <div className="text-xs font-bold text-slate-800">
-                        Aadhaar Card <span className="text-red-500">*</span>
+                        Aadhaar Card <ReqStar on={needFull} />
                       </div>
                       <input
                         type="file"
                         accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"
-                        required={!form.aadhaarFileName}
+                        required={needFull && !form.aadhaarFileName}
                         onChange={(e) => handleFileUpload(e, "aadhaarFile", "aadhaarFileName")}
                         className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-800"
                       />
@@ -4761,12 +4646,12 @@ function ApplyPageInner() {
 
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                       <div className="text-xs font-bold text-slate-800">
-                        PAN Card <span className="text-red-500">*</span>
+                        PAN Card <ReqStar on={needFull} />
                       </div>
                       <input
                         type="file"
                         accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"
-                        required={!form.panFileName}
+                        required={needFull && !form.panFileName}
                         onChange={(e) => handleFileUpload(e, "panFile", "panFileName")}
                         className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-800"
                       />
@@ -4814,13 +4699,13 @@ function ApplyPageInner() {
                     <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-blue-300">
                       <input
                         type="checkbox"
-                        required
+                        required={needFull}
                         checked={form.declarationAccepted}
                         onChange={(e) => setForm({ ...form, declarationAccepted: e.target.checked })}
                         className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
                       />
                       <span className="text-xs font-bold text-slate-800">
-                        I have read the declaration and I accept it <span className="text-red-500">*</span>
+                        I have read the declaration and I accept it <ReqStar on={needFull} />
                       </span>
                     </label>
                   </div>
@@ -4848,13 +4733,13 @@ function ApplyPageInner() {
                     <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-blue-300">
                       <input
                         type="checkbox"
-                        required
+                        required={needFull}
                         checked={form.termsAccepted}
                         onChange={(e) => setForm({ ...form, termsAccepted: e.target.checked })}
                         className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
                       />
                       <span className="text-xs font-bold text-slate-800">
-                        I have read the terms and conditions and I accept them <span className="text-red-500">*</span>
+                        I have read the terms and conditions and I accept them <ReqStar on={needFull} />
                       </span>
                     </label>
                   </div>
@@ -4906,8 +4791,6 @@ function ApplyPageInner() {
                         : "Submit application"}
                   </button>
                 </div>
-                  </>
-                )}
               </form>
             )}
 

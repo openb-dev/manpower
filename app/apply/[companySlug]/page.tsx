@@ -3432,6 +3432,140 @@ function ApplyPageInner() {
                   </div>
                 )}
 
+                {workerLite ? (
+                  <>
+                    <FormSection
+                      no="1"
+                      title="Worker details"
+                      note="Only full name, phone and address are required. Everything else is optional."
+                    >
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Full Name <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            required
+                            type="text"
+                            value={form.name}
+                            onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                            placeholder="Full name"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Contact phone <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            required
+                            type="tel"
+                            maxLength={10}
+                            value={form.mobile}
+                            onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, "") })}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
+                            placeholder="10-digit mobile"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Email (optional)
+                          </label>
+                          <input
+                            type="email"
+                            value={candidate?.email || form.email}
+                            readOnly={Boolean(candidate?.email)}
+                            onChange={(e) => setForm({ ...form, email: e.target.value })}
+                            className={`w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white ${
+                              candidate?.email ? "bg-slate-50 text-slate-700" : ""
+                            }`}
+                            placeholder="optional@email.com"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Address <span className="text-red-500">*</span>
+                          </label>
+                          <textarea
+                            required
+                            rows={3}
+                            value={form.presentAddress}
+                            onChange={(e) => updatePresent("presentAddress", e.target.value)}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                            placeholder="House / street / village / town"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Father / Husband (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={form.fatherOrHusband}
+                            onChange={(e) => setForm({ ...form, fatherOrHusband: e.target.value })}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                            placeholder="Optional"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Date of birth (optional)
+                          </label>
+                          <input
+                            type="date"
+                            value={form.dateOfBirth}
+                            onChange={(e) => handleDobChange(e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Aadhaar (optional)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={12}
+                            value={form.aadhaar}
+                            onChange={(e) => setForm({ ...form, aadhaar: e.target.value.replace(/\D/g, "").slice(0, 12) })}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
+                            placeholder="12 digits, optional"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            PAN (optional)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={10}
+                            value={form.pan}
+                            onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase().slice(0, 10) })}
+                            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white uppercase"
+                            placeholder="Optional"
+                          />
+                        </div>
+                      </div>
+                    </FormSection>
+
+                    <div className="sticky bottom-3 z-20 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur shadow-[0_12px_30px_-12px_rgba(15,23,42,0.45)] p-3 sm:p-4 space-y-2">
+                      <button
+                        type="submit"
+                        disabled={submitting || savingDraft || Boolean(compressingLabel)}
+                        className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-black py-3.5 rounded-xl shadow-md transition text-sm tracking-wide"
+                      >
+                        {submitting
+                          ? editApplicantId && !savedDraftId
+                            ? "Saving changes..."
+                            : "Submitting..."
+                          : editApplicantId && !savedDraftId
+                            ? "Save changes"
+                            : "Submit worker registration"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
                 <FormSection no={sectionNos.personal} title="Personal details" note="Name, address, photo and basic particulars.">
 
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -4772,6 +4906,8 @@ function ApplyPageInner() {
                         : "Submit application"}
                   </button>
                 </div>
+                  </>
+                )}
               </form>
             )}
 

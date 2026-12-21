@@ -16,6 +16,7 @@ import {
   ListTree,
   Landmark,
   Contact,
+  Phone,
   ExternalLink,
   Menu,
   X,
@@ -61,6 +62,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
   const hrmLinks = [
     { href: `/${slug}/applicants`, label: "New applicant", icon: ClipboardList, module: "applicants" as OfficeModule },
     { href: `/${slug}/employees`, label: "Employees", icon: Users, module: "employees" as OfficeModule },
+    { href: `/${slug}/phone-book`, label: "Phone book", icon: Phone, module: "employees" as OfficeModule },
     {
       href: `/${slug}/sub-contracts`,
       label: "Sub-Contractor",

@@ -110,6 +110,7 @@ model Company {
   userProjectAssignments UserProjectAssignment[]
   clientDetails      ClientDetail[]
   subContracts       SubContract[]
+  phoneBookEntries   PhoneBookEntry[]
   labourAttendanceRows LabourAttendanceRow[]
   labourPaymentLines   LabourPaymentLine[]
 
@@ -885,4 +886,30 @@ model SubContract {
 
   @@index([companyId])
   @@map("sub_contracts")
+}
+
+/// Company phone book — staff and other contacts under Employees.
+model PhoneBookEntry {
+  id           String    @id @default(uuid())
+  companyId    String    @map("company_id")
+  employeeId   String?   @map("employee_id")
+  name         String
+  designation  String    @default("")
+  phone        String    @default("")
+  whatsapp     String    @default("")
+  email        String    @default("")
+  address      String    @default("")
+  reference    String    @default("")
+  siteLocation String    @default("") @map("site_location")
+  photoData    String    @default("") @map("photo_data") @db.Text
+  sortOrder    Int       @default(0) @map("sort_order")
+  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([companyId, phone])
+  @@map("phone_book_entries")
 }

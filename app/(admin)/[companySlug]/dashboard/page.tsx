@@ -14,6 +14,7 @@ import {
   ListTree,
   Landmark,
   Contact,
+  Phone,
   Receipt,
   ShoppingBag,
   Wallet,
@@ -60,6 +61,12 @@ export default function DashboardPage() {
   const peopleLinks = [
     { href: `/${companySlug}/applicants`, label: "New applicant", note: "Shortlist or reject. After shortlist, make employee", icon: ClipboardList },
     { href: `/${companySlug}/employees`, label: "Employees", note: "People who already joined", icon: Users },
+    {
+      href: `/${companySlug}/phone-book`,
+      label: "Phone book",
+      note: "Live contacts from the Employees table",
+      icon: Phone,
+    },
     {
       href: `/${companySlug}/sub-contracts`,
       label: "Sub-Contractor",

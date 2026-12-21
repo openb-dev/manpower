@@ -23,6 +23,7 @@ import {
   listSubContracts,
   saveSubContract,
 } from "@/modules/subContracts/services";
+import { listPhoneBook } from "@/modules/phoneBook/services";
 
 async function verifyTenantSession(companySlug: string) {
   const session = await auth();
@@ -692,6 +693,11 @@ export async function POST(
 
     if (body.action === "LIST_SUB_CONTRACTS") {
       const rows = await listSubContracts(company.id, { activeOnly: Boolean(body.activeOnly) });
+      return NextResponse.json({ rows });
+    }
+
+    if (body.action === "LIST_PHONE_BOOK") {
+      const rows = await listPhoneBook(company.id, body.search);
       return NextResponse.json({ rows });
     }
 

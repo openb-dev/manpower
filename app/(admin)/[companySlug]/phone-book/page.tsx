@@ -1,0 +1,159 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { Phone } from "lucide-react";
+import HrmHeader from "@/components/admin/HrmHeader";
+import { loadPhoneBook } from "../actions";
+import { friendlyPublicError } from "@/lib/publicErrors";
+
+export default function PhoneBookPage() {
+  const params = useParams();
+  const companySlug = params?.companySlug as string;
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+
+  function loadData(q = search) {
+    setLoading(true);
+    loadPhoneBook(companySlug, q)
+      .then((data) => {
+        setRows(data.rows || []);
+        setError("");
+      })
+      .catch((err) => {
+        setRows([]);
+        setError(friendlyPublicError(err.message || "Phone book could not be loaded."));
+      })
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    if (companySlug) loadData("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companySlug]);
+
+  return (
+    <div className="space-y-5">
+      <HrmHeader companySlug={companySlug} activeTab="phone-book" />
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">
+            <Phone className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+            Phone book
+          </span>
+          <h1 className="text-2xl font-bold text-slate-900 mt-2">Phone book</h1>
+          <p className="text-sm text-slate-500">
+            Live list from Employees — name, job, phone, WhatsApp, email, address, reference, photo and site.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="search"
+            placeholder="Search name, phone or site..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && loadData()}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg w-full sm:w-56 bg-white min-h-10"
+          />
+          <button
+            type="button"
+            onClick={() => loadData()}
+            className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg"
+          >
+            Search
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
+      ) : error ? (
+        <div className="p-6 text-red-700 bg-red-50 border border-red-200 rounded-xl">{error}</div>
+      ) : (
+        <div className="overflow-x-auto border border-slate-300 bg-white rounded-xl shadow-sm">
+          <table className="min-w-[1100px] w-full text-left text-xs text-slate-800 border-collapse">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-300 p-2 w-12 text-center">Sl.</th>
+                <th className="border border-slate-300 p-2 w-16 text-center">Image</th>
+                <th className="border border-slate-300 p-2">Name</th>
+                <th className="border border-slate-300 p-2">Job Category / Designation</th>
+                <th className="border border-slate-300 p-2">Phone No</th>
+                <th className="border border-slate-300 p-2">WhatsApp Number</th>
+                <th className="border border-slate-300 p-2">Email</th>
+                <th className="border border-slate-300 p-2">Address</th>
+                <th className="border border-slate-300 p-2">Reference</th>
+                <th className="border border-slate-300 p-2">Site / Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="border border-slate-300 p-8 text-center text-slate-400">
+                    No employees found. Add people from Employees first.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, i) => (
+                  <tr key={row.id} className="hover:bg-blue-50/40 align-top">
+                    <td className="border border-slate-300 p-2 text-center">{i + 1}</td>
+                    <td className="border border-slate-300 p-2 text-center">
+                      {row.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={row.photoData}
+                          alt={row.name}
+                          className="h-10 w-10 rounded-full object-cover mx-auto border border-slate-200"
+                        />
+                      ) : (
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 mx-auto">
+                          {String(row.name || "?").slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </td>
+                    <td className="border border-slate-300 p-2 font-semibold">
+                      {row.name}
+                      {row.employeeCode ? (
+                        <span className="block text-[10px] font-mono text-slate-500">{row.employeeCode}</span>
+                      ) : null}
+                    </td>
+                    <td className="border border-slate-300 p-2">{row.designation || "—"}</td>
+                    <td className="border border-slate-300 p-2 font-mono whitespace-nowrap">
+                      {row.phone ? (
+                        <a href={`tel:${row.phone}`} className="text-blue-700 hover:underline">
+                          {row.phone}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="border border-slate-300 p-2 font-mono whitespace-nowrap">
+                      {row.whatsapp ? (
+                        <a
+                          href={`https://wa.me/91${row.whatsapp}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-emerald-700 hover:underline"
+                        >
+                          {row.whatsapp}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="border border-slate-300 p-2 break-all">{row.email || "—"}</td>
+                    <td className="border border-slate-300 p-2">{row.address || "—"}</td>
+                    <td className="border border-slate-300 p-2">{row.reference || "—"}</td>
+                    <td className="border border-slate-300 p-2">{row.siteLocation || "—"}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

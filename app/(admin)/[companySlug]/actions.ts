@@ -165,6 +165,69 @@ export async function loadMovementOrderBook(companySlug: string, search?: string
   return loadIdCardBook(companySlug, search);
 }
 
+export async function loadSavedMovementOrder(companySlug: string, employeeId: string) {
+  const { company } = await requireCompany(companySlug);
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId: company.id, deletedAt: null },
+    select: { id: true },
+  });
+  if (!employee) throw new Error("Employee not found in this company.");
+
+  const saved = await prisma.movementOrder.findFirst({
+    where: { employeeId: employee.id, companyId: company.id },
+    select: { draft: true },
+  });
+  return toClientJson(saved?.draft ?? null);
+}
+
+export async function saveMovementOrder(companySlug: string, employeeId: string, draft: unknown) {
+  const { company } = await requireCompany(companySlug);
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId: company.id, deletedAt: null },
+    select: { id: true },
+  });
+  if (!employee) throw new Error("Employee not found in this company.");
+  if (!draft || typeof draft !== "object" || Array.isArray(draft)) {
+    throw new Error("Movement order details are missing.");
+  }
+
+  const payload = draft as Record<string, unknown>;
+  const savedDraft = {
+    toLine1: String(payload.toLine1 ?? "").trim().slice(0, 200),
+    toLine2: String(payload.toLine2 ?? "").trim().slice(0, 200),
+    toLine3: String(payload.toLine3 ?? "").trim().slice(0, 200),
+    toLine4: String(payload.toLine4 ?? "").trim().slice(0, 200),
+    date: String(payload.date ?? "").trim().slice(0, 40),
+    action: payload.action === "withdrawn" ? "withdrawn" : "posted",
+    direction: payload.direction === "from" ? "from" : "at",
+    site: String(payload.site ?? "").trim().slice(0, 200),
+    effectFrom: String(payload.effectFrom ?? "").trim().slice(0, 40),
+    inPlaceOf1: String(payload.inPlaceOf1 ?? "").trim().slice(0, 200),
+    inPlaceOf2: String(payload.inPlaceOf2 ?? "").trim().slice(0, 200),
+    nomineeDob: String(payload.nomineeDob ?? "").trim().slice(0, 40),
+  };
+
+  const existing = await prisma.movementOrder.findFirst({
+    where: { employeeId: employee.id, companyId: company.id },
+    select: { id: true },
+  });
+  if (existing) {
+    await prisma.movementOrder.update({
+      where: { id: existing.id },
+      data: { draft: savedDraft },
+    });
+  } else {
+    await prisma.movementOrder.create({
+      data: {
+        companyId: company.id,
+        employeeId: employee.id,
+        draft: savedDraft,
+      },
+    });
+  }
+  return toClientJson({ ok: true, draft: savedDraft });
+}
+
 export async function assignStaffSite(companySlug: string, employeeId: string, siteId: string) {
   const { user, company } = await requireCompany(companySlug);
   return assignEmployeeSite({

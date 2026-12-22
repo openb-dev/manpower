@@ -72,7 +72,7 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md mr-1">
-        Employee
+        Employee Management
       </span>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;

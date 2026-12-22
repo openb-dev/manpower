@@ -131,6 +131,33 @@ export function toMovementOrderPerson(person: any): MovementOrderPerson {
   };
 }
 
+const DRAFT_TEXT_MAX = 200;
+
+function clipDraftText(value: unknown, fallback = "") {
+  const raw = String(value ?? fallback).trim();
+  return raw.slice(0, DRAFT_TEXT_MAX);
+}
+
+export function normalizeMovementOrderDraft(raw: unknown, person: MovementOrderPerson): MovementOrderDraft {
+  const base = defaultMovementOrderDraft(person);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const saved = raw as Record<string, unknown>;
+  return {
+    toLine1: clipDraftText(saved.toLine1, base.toLine1),
+    toLine2: clipDraftText(saved.toLine2, base.toLine2),
+    toLine3: clipDraftText(saved.toLine3, base.toLine3),
+    toLine4: clipDraftText(saved.toLine4, base.toLine4),
+    date: clipDraftText(saved.date, base.date),
+    action: saved.action === "withdrawn" ? "withdrawn" : "posted",
+    direction: saved.direction === "from" ? "from" : "at",
+    site: clipDraftText(saved.site, base.site),
+    effectFrom: clipDraftText(saved.effectFrom, base.effectFrom),
+    inPlaceOf1: clipDraftText(saved.inPlaceOf1, base.inPlaceOf1),
+    inPlaceOf2: clipDraftText(saved.inPlaceOf2, base.inPlaceOf2),
+    nomineeDob: clipDraftText(saved.nomineeDob, base.nomineeDob),
+  };
+}
+
 export function defaultMovementOrderDraft(person: MovementOrderPerson): MovementOrderDraft {
   const today = todayDmy();
   return {

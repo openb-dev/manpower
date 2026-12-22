@@ -113,6 +113,7 @@ model Company {
   phoneBookEntries   PhoneBookEntry[]
   labourAttendanceRows LabourAttendanceRow[]
   labourPaymentLines   LabourPaymentLine[]
+  movementOrders     MovementOrder[]
 
   @@map("companies")
 }
@@ -429,6 +430,7 @@ model Employee {
   documents         EmployeeDocument[]
   attendances       Attendance[]
   loginUsers        User[]
+  movementOrder     MovementOrder?
 
   @@index([companyId, status])
   @@index([companyId, kind])
@@ -912,4 +914,20 @@ model PhoneBookEntry {
   @@index([companyId])
   @@index([companyId, phone])
   @@map("phone_book_entries")
+}
+
+/// Saved movement order draft for one employee.
+model MovementOrder {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  employeeId String   @unique @map("employee_id")
+  draft      Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("movement_orders")
 }

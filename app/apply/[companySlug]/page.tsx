@@ -4253,7 +4253,7 @@ function ApplyPageInner() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Preferred site location
+                        Preferred Site Location
                       </label>
                       <DutySiteSelect
                         sites={NK_DUTY_SITE_OPTIONS}
@@ -4811,7 +4811,7 @@ function ApplyPageInner() {
                   <p className="text-xs text-slate-500 mt-1">
                     {subContractMode
                       ? successMsg ||
-                        "The sub-contractor is listed under Employee → Sub-Contractor and ready when making a sub-contractual employee."
+                        "The sub-contractor is listed under Employee Management → Sub-Contractor and ready when making a sub-contractual employee."
                       : officeAdmin
                         ? editApplicantId
                           ? "The form was updated and saved in the Applicant Book."

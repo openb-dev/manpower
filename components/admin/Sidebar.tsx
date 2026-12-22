@@ -184,7 +184,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
               <div className="flex items-center justify-between px-2 pb-1.5 text-[10px] uppercase font-extrabold tracking-wider text-slate-400">
                 <span className="flex items-center gap-1.5 text-blue-600">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                  EMPLOYEE
+                  EMPLOYEE MANAGEMENT
                 </span>
               </div>
               <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{hrmLinks.map(navLink)}</div>

@@ -7,10 +7,12 @@ import { downloadMovementOrderPdf, printMovementOrderPdf } from "@/lib/printMove
 import {
   defaultMovementOrderDraft,
   movementOrderCompany,
+  normalizeMovementOrderDraft,
   type MovementOrderDraft,
   type MovementOrderPerson,
 } from "@/lib/movementOrder";
 import { friendlyPublicError } from "@/lib/publicErrors";
+import { loadSavedMovementOrder, saveMovementOrder } from "@/app/(admin)/[companySlug]/actions";
 
 export default function MovementOrderPreviewModal({
   companySlug,
@@ -26,6 +28,8 @@ export default function MovementOrderPreviewModal({
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [savedNote, setSavedNote] = useState("");
   const [draft, setDraft] = useState<MovementOrderDraft>(() => defaultMovementOrderDraft(person));
   const rootRef = useRef<HTMLDivElement | null>(null);
   const company = movementOrderCompany(companySlug);
@@ -35,8 +39,25 @@ export default function MovementOrderPreviewModal({
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    setReady(false);
+    setSavedNote("");
     setDraft(defaultMovementOrderDraft(person));
-  }, [person]);
+    loadSavedMovementOrder(companySlug, person.id)
+      .then((saved) => {
+        if (cancelled) return;
+        if (saved) setDraft(normalizeMovementOrderDraft(saved, person));
+      })
+      .catch((err: any) => {
+        if (!cancelled) alert(friendlyPublicError(err.message || "The saved movement order could not be loaded."));
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companySlug, person]);
 
   if (!mounted) return null;
 
@@ -51,9 +72,29 @@ export default function MovementOrderPreviewModal({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {savedNote ? <span className="text-xs font-semibold text-emerald-700">{savedNote}</span> : null}
             <button
               type="button"
-              disabled={Boolean(busy)}
+              disabled={Boolean(busy) || !ready}
+              onClick={async () => {
+                onBusyChange("Saving...");
+                setSavedNote("");
+                try {
+                  await saveMovementOrder(companySlug, person.id, draft);
+                  setSavedNote("Saved");
+                } catch (err: any) {
+                  alert(friendlyPublicError(err.message || "The movement order could not be saved."));
+                } finally {
+                  onBusyChange("");
+                }
+              }}
+              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg disabled:opacity-50"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy) || !ready}
               onClick={async () => {
                 onBusyChange("Opening print...");
                 try {
@@ -71,7 +112,7 @@ export default function MovementOrderPreviewModal({
             </button>
             <button
               type="button"
-              disabled={Boolean(busy)}
+              disabled={Boolean(busy) || !ready}
               onClick={async () => {
                 onBusyChange("Making PDF...");
                 try {
@@ -98,7 +139,11 @@ export default function MovementOrderPreviewModal({
         </div>
         <div ref={rootRef} className="bg-slate-100 p-4 sm:p-6">
           {busy ? <div className="mb-3 text-center text-sm font-semibold text-slate-600">{busy}</div> : null}
-          <MovementOrderForm company={company} person={person} draft={draft} onDraftChange={setDraft} />
+          {!ready ? (
+            <div className="py-10 text-center text-sm font-semibold text-slate-600">Loading movement order...</div>
+          ) : (
+            <MovementOrderForm company={company} person={person} draft={draft} onDraftChange={setDraft} />
+          )}
         </div>
       </div>
     </div>,

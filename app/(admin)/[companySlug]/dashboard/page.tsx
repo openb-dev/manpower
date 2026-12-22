@@ -129,7 +129,7 @@ export default function DashboardPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section className="bg-white border border-slate-200 rounded-xl p-4">
-              <h2 className="text-sm font-bold text-slate-900 mb-3">Employee</h2>
+              <h2 className="text-sm font-bold text-slate-900 mb-3">Employee Management</h2>
               <div className="space-y-2">
                 {peopleLinks.map((link) => (
                   <DashLink key={link.href} {...link} />

@@ -16,6 +16,7 @@ import {
   Contact,
   Phone,
   CreditCard,
+  FileText,
   Receipt,
   ShoppingBag,
   Wallet,
@@ -73,6 +74,12 @@ export default function DashboardPage() {
       label: "ID Card",
       note: "All employee fields, then view the ID card",
       icon: CreditCard,
+    },
+    {
+      href: `/${companySlug}/movement-orders`,
+      label: "Movement Order",
+      note: "Employee table fields, then view the movement order",
+      icon: FileText,
     },
     {
       href: `/${companySlug}/sub-contracts`,

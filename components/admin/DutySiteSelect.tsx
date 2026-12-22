@@ -50,7 +50,7 @@ export function DutySiteSelect({
             {site.name}
           </option>
         ))}
-        <option value={OTHER_SITE_VALUE}>Other</option>
+        <option value={OTHER_SITE_VALUE}>Others</option>
       </select>
       {showOther ? (
         <input

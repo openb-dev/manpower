@@ -18,6 +18,7 @@ import {
   Contact,
   Phone,
   CreditCard,
+  FileText,
   ExternalLink,
   Menu,
   X,
@@ -65,6 +66,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
     { href: `/${slug}/employees`, label: "Employees", icon: Users, module: "employees" as OfficeModule },
     { href: `/${slug}/phone-book`, label: "Phone book", icon: Phone, module: "employees" as OfficeModule },
     { href: `/${slug}/id-cards`, label: "ID Card", icon: CreditCard, module: "employees" as OfficeModule },
+    { href: `/${slug}/movement-orders`, label: "Movement Order", icon: FileText, module: "employees" as OfficeModule },
     {
       href: `/${slug}/sub-contracts`,
       label: "Sub-Contractor",

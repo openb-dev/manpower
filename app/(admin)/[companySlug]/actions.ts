@@ -161,6 +161,10 @@ export async function loadIdCardBook(companySlug: string, search?: string) {
   });
 }
 
+export async function loadMovementOrderBook(companySlug: string, search?: string) {
+  return loadIdCardBook(companySlug, search);
+}
+
 export async function assignStaffSite(companySlug: string, employeeId: string, siteId: string) {
   const { user, company } = await requireCompany(companySlug);
   return assignEmployeeSite({

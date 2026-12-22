@@ -299,7 +299,7 @@ export async function lockAttendanceMonth(companySlug: string, monthKey: string)
   });
 }
 
-/** Work Expenditure labour sheet — separate from People → Attendance */
+/** Work Expenditure labour sheet — separate from Employee → Attendance */
 export async function loadLabourAttendanceBook(
   companySlug: string,
   monthKey: string,

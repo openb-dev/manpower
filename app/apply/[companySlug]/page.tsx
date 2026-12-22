@@ -4811,7 +4811,7 @@ function ApplyPageInner() {
                   <p className="text-xs text-slate-500 mt-1">
                     {subContractMode
                       ? successMsg ||
-                        "The sub-contractor is listed under People → Sub-Contractor and ready when making a sub-contractual employee."
+                        "The sub-contractor is listed under Employee → Sub-Contractor and ready when making a sub-contractual employee."
                       : officeAdmin
                         ? editApplicantId
                           ? "The form was updated and saved in the Applicant Book."

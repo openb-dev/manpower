@@ -15,6 +15,7 @@ import {
   Landmark,
   Contact,
   Phone,
+  CreditCard,
   Receipt,
   ShoppingBag,
   Wallet,
@@ -66,6 +67,12 @@ export default function DashboardPage() {
       label: "Phone book",
       note: "Live contacts from the Employees table",
       icon: Phone,
+    },
+    {
+      href: `/${companySlug}/id-cards`,
+      label: "ID Card",
+      note: "All employee fields, then view the ID card",
+      icon: CreditCard,
     },
     {
       href: `/${companySlug}/sub-contracts`,

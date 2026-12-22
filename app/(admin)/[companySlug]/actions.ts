@@ -8,7 +8,7 @@ import { isEmploymentCategory } from "@/lib/employmentCategory";
 import { listApplicants } from "@/modules/applicants/services";
 import { ensureApplicantNumbers } from "@/lib/applicationNumbers";
 import { ensureNkDutySites, sortDutySites } from "@/lib/nkSites";
-import { assignEmployeeSite, listEmployees } from "@/modules/employees/services";
+import { assignEmployeeSite, listEmployees, listIdCardEmployees } from "@/modules/employees/services";
 import {
   fillWorkingDays,
   getMonthlyAttendanceSummary,
@@ -142,6 +142,23 @@ export async function loadEmployeeBook(
   });
   const sites = await loadDutySites(company.id);
   return toClientJson({ ...data, sites });
+}
+
+export async function loadIdCardBook(companySlug: string, search?: string) {
+  const { company } = await requireCompany(companySlug);
+  const rows = await listIdCardEmployees({
+    companyId: company.id,
+    search: search?.trim() || undefined,
+  });
+  return toClientJson({
+    company: {
+      id: company.id,
+      slug: company.slug,
+      legalName: company.legalName,
+      shortName: company.shortName,
+    },
+    rows,
+  });
 }
 
 export async function assignStaffSite(companySlug: string, employeeId: string, siteId: string) {

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import HrmHeader from "@/components/admin/HrmHeader";
@@ -9,10 +8,9 @@ import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadEmployeeBook, loadReportPerson } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
-import EmployeeIdCard from "@/components/admin/EmployeeIdCard";
+import IdCardPreviewModal from "@/components/admin/IdCardPreviewModal";
 import { printPaperFormPdf } from "@/lib/downloadPaperFormPdf";
-import { downloadIdCardsPdf, printIdCardsPdf } from "@/lib/printIdCard";
-import { defaultValidUpto, idCardCompany, toIdCardPerson, type IdCardPerson } from "@/lib/idCard";
+import { defaultValidUpto, toIdCardPerson, type IdCardPerson } from "@/lib/idCard";
 import { formatDateDmy } from "@/lib/applicantFormFields";
 import {
   EMPLOYMENT_CATEGORIES,
@@ -40,13 +38,6 @@ export default function EmployeeBookPage() {
   const [idCardPeople, setIdCardPeople] = useState<IdCardPerson[] | null>(null);
   const [idCardValidUpto, setIdCardValidUpto] = useState(defaultValidUpto());
   const [idCardBusy, setIdCardBusy] = useState("");
-  const [mounted, setMounted] = useState(false);
-  const idCardRootRef = React.useRef<HTMLDivElement | null>(null);
-  const cardCompany = idCardCompany(companySlug);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   function loadEmployees() {
     setLoading(true);
@@ -133,25 +124,6 @@ export default function EmployeeBookPage() {
     } finally {
       setIdCardBusy("");
     }
-  }
-
-  async function waitForIdCardQr() {
-    const root = idCardRootRef.current;
-    if (!root) throw new Error("The ID card preview is not ready.");
-    const started = Date.now();
-    while (Date.now() - started < 8000) {
-      const pairs = root.querySelectorAll(".id-card-pair");
-      const ready = Array.from(pairs).every((pair) => pair.querySelector('img[alt^="QR "]'));
-      if (pairs.length && ready) return root;
-      await new Promise((resolve) => window.setTimeout(resolve, 120));
-    }
-    return root;
-  }
-
-  async function refreshIdCardValidity(nextValid: string) {
-    setIdCardValidUpto(nextValid);
-    if (!idCardPeople) return;
-    setIdCardPeople(idCardPeople.map((person) => ({ ...person, validUpto: nextValid })));
   }
 
   return (
@@ -443,85 +415,20 @@ export default function EmployeeBookPage() {
         </div>
       )}
 
-      {mounted && idCardPeople
-        ? createPortal(
-            <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-3 sm:p-6">
-              <div className="mx-auto mb-6 max-w-5xl rounded-2xl bg-white shadow-2xl">
-                <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">Employee ID card</h2>
-                    <p className="text-xs text-slate-500">
-                      Front and back, filled from the employee record. {idCardPeople.length} card
-                      {idCardPeople.length === 1 ? "" : "s"}.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="text-xs font-semibold text-slate-600">
-                      Valid upto
-                      <input
-                        type="text"
-                        value={idCardValidUpto}
-                        onChange={(e) => refreshIdCardValidity(e.target.value)}
-                        className="ml-2 rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono"
-                        placeholder="DD.MM.YYYY"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={Boolean(idCardBusy)}
-                      onClick={async () => {
-                        setIdCardBusy("Opening print...");
-                        try {
-                          const root = await waitForIdCardQr();
-                          await printIdCardsPdf(root);
-                        } catch (err: any) {
-                          alert(friendlyPublicError(err.message || "The ID card could not be printed."));
-                        } finally {
-                          setIdCardBusy("");
-                        }
-                      }}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
-                    >
-                      Print
-                    </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(idCardBusy)}
-                      onClick={async () => {
-                        setIdCardBusy("Making PDF...");
-                        try {
-                          const root = await waitForIdCardQr();
-                          await downloadIdCardsPdf(root, idCardPeople);
-                        } catch (err: any) {
-                          alert(friendlyPublicError(err.message || "The ID card PDF could not be made."));
-                        } finally {
-                          setIdCardBusy("");
-                        }
-                      }}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
-                    >
-                      Download PDF
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIdCardPeople(null)}
-                      className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-                <div ref={idCardRootRef} className="space-y-6 bg-slate-100 p-4 sm:p-6">
-                  {idCardBusy ? <div className="text-center text-sm font-semibold text-slate-600">{idCardBusy}</div> : null}
-                  {idCardPeople.map((person) => (
-                    <EmployeeIdCard key={person.id || person.employeeCode} company={cardCompany} person={person} />
-                  ))}
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+      {idCardPeople ? (
+        <IdCardPreviewModal
+          companySlug={companySlug}
+          people={idCardPeople}
+          validUpto={idCardValidUpto}
+          busy={idCardBusy}
+          onValidUptoChange={(value) => {
+            setIdCardValidUpto(value);
+            setIdCardPeople(idCardPeople.map((person) => ({ ...person, validUpto: value })));
+          }}
+          onBusyChange={setIdCardBusy}
+          onClose={() => setIdCardPeople(null)}
+        />
+      ) : null}
     </div>
   );
 }

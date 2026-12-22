@@ -3,16 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, Users, Building2, CalendarCheck, Phone } from "lucide-react";
+import { ClipboardList, Users, Building2, CalendarCheck, Phone, CreditCard } from "lucide-react";
 
 interface HrmHeaderProps {
   companySlug: string;
-  activeTab: "applicants" | "employees" | "phone-book" | "sub-contracts" | "attendance";
+  activeTab: "applicants" | "employees" | "phone-book" | "id-cards" | "sub-contracts" | "attendance";
 }
 
 export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   const tabs: {
-    id: "applicants" | "employees" | "phone-book" | "sub-contracts" | "attendance";
+    id: "applicants" | "employees" | "phone-book" | "id-cards" | "sub-contracts" | "attendance";
     label: string;
     icon: LucideIcon;
     href: string;
@@ -38,6 +38,13 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       icon: Phone,
       href: `/${companySlug}/phone-book`,
       desc: "Live contacts from the Employees table.",
+    },
+    {
+      id: "id-cards",
+      label: "ID Card",
+      icon: CreditCard,
+      href: `/${companySlug}/id-cards`,
+      desc: "All employee fields, then view the ID card.",
     },
     {
       id: "sub-contracts",

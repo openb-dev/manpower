@@ -359,6 +359,60 @@ export async function listEmployees({
   return { items: safeItems, total, page, totalPages: Math.ceil(total / limit) };
 }
 
+export async function listIdCardEmployees({
+  companyId,
+  search,
+}: {
+  companyId: string;
+  search?: string;
+}) {
+  const tenantDb = getTenantPrisma(companyId);
+  await ensurePeople(companyId);
+
+  const where: any = { deletedAt: null };
+  if (search) {
+    where.OR = [
+      { fullName: { contains: search, mode: "insensitive" } },
+      { employeeCode: { contains: search, mode: "insensitive" } },
+      { mobile: { contains: search } },
+      { aadhaarLast4: { contains: search } },
+      { person: { aadhaarLast4: { contains: search } } },
+    ];
+  }
+
+  const items = await tenantDb.employee.findMany({
+    where,
+    select: {
+      id: true,
+      employeeCode: true,
+      fullName: true,
+      mobile: true,
+      status: true,
+      employmentCategory: true,
+      wageBasis: true,
+      basicRate: true,
+      divisorDays: true,
+      aadhaarLast4: true,
+      aadhaarEncrypted: true,
+      jobRole: { select: { name: true } },
+      roleCategory: { select: { name: true } },
+      site: { select: { name: true } },
+      subContract: { select: { name: true } },
+      person: { select: { aadhaarEncrypted: true, aadhaarLast4: true } },
+    },
+    orderBy: { employeeCode: "asc" },
+    take: 500,
+  });
+
+  return items.map(({ aadhaarEncrypted, person, ...emp }) => {
+    const { aadhaarLast4, ...rest } = emp;
+    return {
+      ...rest,
+      aadhaarDisplay: aadhaarDisplayOf({ person, aadhaarEncrypted, aadhaarLast4 }),
+    };
+  });
+}
+
 export async function assignEmployeeSite({
   companyId,
   userId,

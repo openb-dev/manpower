@@ -300,18 +300,13 @@ export async function POST(
       if (!officeAdmin && !candidate) {
         return NextResponse.json({ error: "Please sign in before saving a draft." }, { status: 401 });
       }
-      const fillerName = String(body.adminFillerName || officeAdmin?.name || "").trim();
-      const fillerPhone = String(body.adminFillerPhone || "").replace(/\D/g, "").slice(-10);
-      const admin = officeAdmin
-        ? { ...officeAdmin, name: fillerName || officeAdmin.name, phone: fillerPhone }
-        : null;
       const res = await saveApplicantDraft(
         {
           ...body.data,
           companySlug,
           candidateAccountId: officeAdmin ? undefined : candidate?.id,
         },
-        admin,
+        officeAdmin,
         String(body.applicantId || "") || undefined,
       );
       return NextResponse.json(res);
@@ -367,13 +362,8 @@ export async function POST(
       if (!officeAdmin && !candidate) {
         return NextResponse.json({ error: "Please sign in before submitting the application." }, { status: 401 });
       }
-      const fillerName = String(body.adminFillerName || officeAdmin?.name || "").trim();
-      const fillerPhone = String(body.adminFillerPhone || "").replace(/\D/g, "").slice(-10);
-      const admin = officeAdmin
-        ? { ...officeAdmin, name: fillerName || officeAdmin.name, phone: fillerPhone }
-        : null;
       if (body.action === "UPDATE_APPLICATION") {
-        if (!admin) {
+        if (!officeAdmin) {
           return NextResponse.json({ error: "Only office admin can edit an application." }, { status: 401 });
         }
         const res = await updateApplicant(
@@ -382,7 +372,7 @@ export async function POST(
             ...body.data,
             companySlug,
           },
-          admin,
+          officeAdmin,
         );
         return NextResponse.json(res);
       }
@@ -392,7 +382,7 @@ export async function POST(
           companySlug,
           candidateAccountId: officeAdmin ? undefined : candidate?.id,
         },
-        admin,
+        officeAdmin,
         String(body.applicantId || "") || undefined,
       );
       return NextResponse.json(res);

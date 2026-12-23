@@ -355,11 +355,6 @@ export async function submitApplicant(
 
   const fillerName = String(officeAdmin?.name || "").trim();
   const fillerPhone = String(officeAdmin?.phone || "").replace(/\D/g, "").slice(-10);
-  if (officeAdmin) {
-    if (fillerName.length < 2) throw new Error("Please enter the filling admin name.");
-    if (fillerPhone.length !== 10) throw new Error("Please enter the filling admin 10-digit phone number.");
-  }
-
   const filledByAdmin = officeAdmin
     ? {
         userId: officeAdmin.id,
@@ -1162,8 +1157,6 @@ export async function updateApplicant(
 
   const fillerName = String(officeAdmin.name || "").trim();
   const fillerPhone = String(officeAdmin.phone || "").replace(/\D/g, "").slice(-10);
-  if (fillerName.length < 2) throw new Error("Please enter the filling admin name.");
-  if (fillerPhone.length !== 10) throw new Error("Please enter the filling admin 10-digit phone number.");
 
   await ensurePeople(company.id);
   const aadhaarDigits = String(input.aadhaarNumber || "").replace(/\D/g, "");

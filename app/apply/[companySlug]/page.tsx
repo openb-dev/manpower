@@ -632,7 +632,6 @@ function ApplyPageInner() {
   const [candidate, setCandidate] = useState<CandidateSession | null>(null);
   const [officeAdmin, setOfficeAdmin] = useState<{ id: string; name: string; email: string } | null>(null);
   const [officeAdminChecked, setOfficeAdminChecked] = useState(false);
-  const [adminFiller, setAdminFiller] = useState({ name: "", phone: "", confirmed: false });
   const [authTab, setAuthTab] = useState<"REGISTER" | "LOGIN" | "FORGOT">("REGISTER");
 
   // Registration Form State
@@ -911,7 +910,7 @@ function ApplyPageInner() {
       void handleSaveDraftRef.current(true);
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [form, selectedRole?.id, selectedCategory?.id, adminFiller, step, editApplicantId, savedDraftId]);
+  }, [form, selectedRole?.id, selectedCategory?.id, step, editApplicantId, savedDraftId]);
 
   useEffect(() => {
     const saveNow = () => {
@@ -1577,12 +1576,6 @@ function ApplyPageInner() {
       setError("Please sign in or register before submitting your application.");
       return;
     }
-    if (officeAdmin) {
-      const fillerName = adminFiller.name.trim();
-      const fillerPhone = adminFiller.phone.replace(/\D/g, "").slice(-10);
-      if (!fillerName) return setError("Please enter the filling admin name first.");
-      if (fillerPhone.length !== 10) return setError("Please enter the filling admin 10-digit phone number first.");
-    }
     if (!selectedRole?.id) return setError("Please select a trade.");
     if (!selectedCategory?.id) return setError("Please select a job category.");
 
@@ -1928,8 +1921,6 @@ function ApplyPageInner() {
           applicantId: editApplicantId || savedDraftIdRef.current || undefined,
           data: payload,
           fillByAdmin: Boolean(officeAdmin),
-          adminFillerName: officeAdmin ? adminFiller.name.trim() : undefined,
-          adminFillerPhone: officeAdmin ? adminFiller.phone.replace(/\D/g, "").slice(-10) : undefined,
         }),
       );
       for (const doc of documentsPayload) {
@@ -2031,21 +2022,6 @@ function ApplyPageInner() {
       if (!silent) setError("Please select a job category first.");
       return false;
     }
-    if (officeAdmin) {
-      const fillerName = adminFiller.name.trim();
-      const fillerPhone = adminFiller.phone.replace(/\D/g, "").slice(-10);
-      if (!fillerName) {
-        if (!silent) setError("Please enter the filling admin name first.");
-        setDraftStatus("unsaved");
-        return false;
-      }
-      if (fillerPhone.length !== 10) {
-        if (!silent) setError("Please enter the filling admin 10-digit phone number first.");
-        setDraftStatus("unsaved");
-        return false;
-      }
-    }
-
     const fingerprint = JSON.stringify({
       ...formDataWithoutFiles(form),
       jobRoleId: selectedRole.id,
@@ -2105,8 +2081,6 @@ function ApplyPageInner() {
           applicantId: editApplicantId || savedDraftIdRef.current || undefined,
           data: payload,
           fillByAdmin: Boolean(officeAdmin),
-          adminFillerName: officeAdmin ? adminFiller.name.trim() : undefined,
-          adminFillerPhone: officeAdmin ? adminFiller.phone.replace(/\D/g, "").slice(-10) : undefined,
         }),
       );
       for (const doc of documentsPayload) {
@@ -2287,13 +2261,9 @@ function ApplyPageInner() {
             <div className="flex items-center gap-3 text-xs">
               <div className="hidden sm:block text-right">
                 <div className="font-bold text-indigo-900">
-                  Form fill up by admin — {adminFiller.confirmed ? adminFiller.name : officeAdmin.name}
+                  Form fill up by admin — {officeAdmin.name}
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono">
-                  {adminFiller.confirmed && adminFiller.phone
-                    ? `+91 ${adminFiller.phone.replace(/\D/g, "").slice(-10)}`
-                    : officeAdmin.email}
-                </div>
+                <div className="text-[11px] text-slate-500 font-mono">{officeAdmin.email}</div>
               </div>
               <Link
                 href={`/${companySlug}/applicants`}
@@ -2751,81 +2721,7 @@ function ApplyPageInner() {
         {/* =========================================================================
             STATE 2: AUTHENTICATED CANDIDATE -> ROLE SELECTION & FULL APPLICATION FORM
             ========================================================================= */}
-        {canFillForm && officeAdmin && !adminFiller.confirmed && (
-          <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = adminFiller.name.trim();
-                const phone = adminFiller.phone.replace(/\D/g, "").slice(-10);
-                if (!name) return setError("Please enter the filling admin name.");
-                if (phone.length !== 10) return setError("Please enter a valid 10-digit phone number.");
-                setAdminFiller({ name, phone, confirmed: true });
-                setError("");
-                setStep("ROLE");
-              }}
-              className="p-6 sm:p-8 space-y-5"
-            >
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-950">
-                <div className="text-[10px] font-bold uppercase tracking-wide">
-                  Form fill up by admin{adminFiller.name ? ` — ${adminFiller.name}` : ""}
-                </div>
-                <div className="text-xs mt-1">Logged in as {officeAdmin.email || officeAdmin.name}</div>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Filling admin details</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  First enter the name and phone number of the office person filling this form. These details will be
-                  stamped on the application.
-                </p>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Admin name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={adminFiller.name}
-                  onChange={(e) => setAdminFiller({ ...adminFiller, name: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Name of the person filling this form"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Admin phone no. <span className="text-red-500">*</span>
-                </label>
-                <div className="flex">
-                  <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-slate-500 text-xs font-mono font-bold">
-                    +91
-                  </span>
-                  <input
-                    required
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={adminFiller.phone}
-                    onChange={(e) =>
-                      setAdminFiller({ ...adminFiller, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })
-                    }
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-r-lg text-sm bg-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="10-digit mobile number"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2"
-              >
-                <span>Continue to application</span>
-                <span>→</span>
-              </button>
-            </form>
-          </div>
-        )}
-
-        {canFillForm && (!officeAdmin || adminFiller.confirmed) && (
+        {canFillForm && (
           <div className={`overflow-visible ${step === "FORM" ? "" : "bg-white border border-slate-200 rounded-2xl shadow-sm"}`}>
             {/* Step 1: Role Selection */}
             {step === "ROLE" && (
@@ -2844,19 +2740,10 @@ function ApplyPageInner() {
                   {officeAdmin ? (
                     <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 mb-3 text-indigo-950">
                       <div className="text-[10px] font-bold uppercase tracking-wide">
-                        Form fill up by admin — {adminFiller.name || officeAdmin.name}
+                        Form fill up by admin — {officeAdmin.name}
                       </div>
-                      <div className="text-sm font-semibold mt-0.5">{adminFiller.name || officeAdmin.name}</div>
-                      <div className="text-xs font-mono mt-1">Phone: {adminFiller.phone || "—"}</div>
-                      <div className="text-xs font-mono">Email: {officeAdmin.email || "—"}</div>
+                      <div className="text-xs font-mono mt-1">Email: {officeAdmin.email || "—"}</div>
                       <div className="text-xs font-mono">Admin ID: {officeAdmin.id}</div>
-                      <button
-                        type="button"
-                        onClick={() => setAdminFiller((prev) => ({ ...prev, confirmed: false }))}
-                        className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline"
-                      >
-                        Change name / phone
-                      </button>
                     </div>
                   ) : (
                     <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md">
@@ -3401,16 +3288,12 @@ function ApplyPageInner() {
                 {officeAdmin ? (
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-950">
                     <div className="text-[10px] font-bold uppercase tracking-wide">
-                      Form fill up by admin — {adminFiller.name || officeAdmin.name}
+                      Form fill up by admin — {officeAdmin.name}
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs mt-2">
+                    <div className="grid gap-2 sm:grid-cols-3 text-xs mt-2">
                       <div>
                         <span className="block uppercase font-bold text-[10px] text-indigo-700">Admin name</span>
-                        <span className="font-bold">{adminFiller.name || officeAdmin.name}</span>
-                      </div>
-                      <div>
-                        <span className="block uppercase font-bold text-[10px] text-indigo-700">Admin phone</span>
-                        <span className="font-mono">{adminFiller.phone || "—"}</span>
+                        <span className="font-bold">{officeAdmin.name}</span>
                       </div>
                       <div>
                         <span className="block uppercase font-bold text-[10px] text-indigo-700">Admin email</span>
@@ -4822,10 +4705,8 @@ function ApplyPageInner() {
                 {officeAdmin && !subContractMode ? (
                   <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-left text-xs space-y-1 max-w-sm w-full mx-auto">
                     <div className="text-[10px] font-bold uppercase tracking-wide text-indigo-800">
-                      Form filled up by admin — {adminFiller.name || officeAdmin.name}
+                      Form filled up by admin — {officeAdmin.name}
                     </div>
-                    <div className="font-semibold text-slate-900">{adminFiller.name || officeAdmin.name}</div>
-                    <div className="font-mono text-slate-700">Phone: {adminFiller.phone || "—"}</div>
                     <div className="font-mono text-slate-700">Email: {officeAdmin.email || "—"}</div>
                     <div className="font-mono text-slate-700">Admin ID: {officeAdmin.id}</div>
                   </div>

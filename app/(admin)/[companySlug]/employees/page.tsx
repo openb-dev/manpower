@@ -266,14 +266,6 @@ export default function EmployeeBookPage() {
                       >
                         View
                       </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(idCardBusy)}
-                        onClick={() => openIdCards([emp])}
-                        className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold rounded disabled:opacity-50"
-                      >
-                        ID card
-                      </button>
                       {emp.status === "ACTIVE" && (
                         <button
                           onClick={() => handleSoftDelete(emp.id)}

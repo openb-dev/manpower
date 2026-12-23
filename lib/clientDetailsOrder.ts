@@ -123,21 +123,80 @@ function groupBy<T>(rows: T[], keyOf: (row: T, index: number) => string): T[][] 
   return Array.from(groups.values());
 }
 
-/** Department → site location → officers, in the order given. Rows without a department stay on their own. */
-export function groupClientDetails<T extends ClientDetailLike>(rows: T[]): T[][][] {
-  return groupBy(rows, (row, i) => normText(row.departmentName) || `single-${row.id || i}`).map((department) =>
-    groupBy(department, (row) => normText(row.location)),
-  );
+export const CLIENT_LOCATION_FIELDS = ["location", "officeAddress", "websiteLink"] as const;
+export const CLIENT_OFFICER_FIELDS = [
+  "officerName",
+  "designation",
+  "contactOfficial",
+  "contactPersonal",
+  "whatsappNumber",
+  "emailOfficial",
+  "emailPersonal",
+  "remarks",
+] as const;
+
+export type ClientLocation = Record<(typeof CLIENT_LOCATION_FIELDS)[number], string>;
+export type ClientOfficer = Record<(typeof CLIENT_OFFICER_FIELDS)[number], string>;
+export type ClientDepartment = {
+  departmentName: string;
+  ids: string[];
+  locations: ClientLocation[];
+  officers: (ClientOfficer & { rowIds: string[] })[];
+};
+
+const filled = (row: ClientDetailLike, keys: readonly string[]) => keys.some((key) => String(row[key] || "").trim());
+export const hasClientLocation = (row: ClientDetailLike) => filled(row, CLIENT_LOCATION_FIELDS);
+export const hasClientOfficer = (row: ClientDetailLike) => filled(row, CLIENT_OFFICER_FIELDS);
+
+/** Lists each entry once. Entries with the same name but a differing value stay separate, so nothing is hidden. */
+function mergeEntries<K extends string>(rows: ClientDetailLike[], keys: readonly K[]) {
+  const entries: { values: Record<K, string>; rowIds: string[] }[] = [];
+  for (const row of rows) {
+    const values = Object.fromEntries(keys.map((key) => [key, String(row[key] || "").trim()])) as Record<K, string>;
+    const match = entries.find(
+      (entry) =>
+        normText(entry.values[keys[0]]) === normText(values[keys[0]]) &&
+        keys.every((key) => !entry.values[key] || !values[key] || normText(entry.values[key]) === normText(values[key])),
+    );
+    if (match) {
+      for (const key of keys) match.values[key] ||= values[key];
+      match.rowIds.push(String(row.id || ""));
+    } else {
+      entries.push({ values, rowIds: [String(row.id || "")] });
+    }
+  }
+  return entries.sort((a, b) => a.values[keys[0]].localeCompare(b.values[keys[0]], "en", { sensitivity: "base", numeric: true }));
 }
 
-/** A site-wide field such as office address. Differing values are all kept, so none is lost on save. */
-export function sharedClientValue(rows: ClientDetailLike[], key: "officeAddress" | "websiteLink") {
-  return Array.from(new Set(rows.map((row) => String(row[key] || "").trim()).filter(Boolean))).join("; ");
+/**
+ * One entry per department, holding its site locations and its officers as two independent lists.
+ * Rows without a department stay on their own.
+ */
+export function buildClientDepartments(rows: ClientDetailLike[]): ClientDepartment[] {
+  const departments = new Map<string, ClientDetailLike[]>();
+  rows.forEach((row, i) => {
+    const key = normText(row.departmentName) || `single-${row.id || i}`;
+    departments.set(key, [...(departments.get(key) || []), row]);
+  });
+  return Array.from(departments.values()).map((group) => ({
+    departmentName: String(group[0].departmentName || "").trim(),
+    ids: group.map((row) => String(row.id || "")),
+    locations: mergeEntries(group.filter(hasClientLocation), CLIENT_LOCATION_FIELDS).map((entry) => entry.values),
+    officers: mergeEntries(group.filter(hasClientOfficer), CLIENT_OFFICER_FIELDS).map((entry) => ({
+      ...entry.values,
+      rowIds: entry.rowIds,
+    })),
+  }));
 }
 
 /** The same officer may appear under another department or site, so those are not duplicates. */
 export function isDuplicatePair(a: ClientDetailLike, b: ClientDetailLike) {
   if (clientSiteKey(a) !== clientSiteKey(b)) return false;
+  if (hasClientOfficer(a) !== hasClientOfficer(b)) return false;
+  // Location entries are duplicates only when everything matches, so no address is lost.
+  if (!hasClientOfficer(a)) {
+    return normText(a.officeAddress) === normText(b.officeAddress) && normText(a.websiteLink) === normText(b.websiteLink);
+  }
   if (!sameClientName(a, b)) return false;
   const mA = mobilesOf(a);
   const mB = mobilesOf(b);

@@ -20,13 +20,15 @@ function buildPaperCopy(sheet: HTMLElement) {
   copy.style.boxShadow = "none";
 
   // cloneNode does not keep what was chosen in a <select>, so read from the live controls.
-  const live = sheet.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select");
-  copy.querySelectorAll("input, select").forEach((control, index) => {
+  const controls = "input, select, textarea";
+  const live = sheet.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(controls);
+  copy.querySelectorAll(controls).forEach((control, index) => {
     const text = document.createElement("span");
     text.className = control.className;
-    text.textContent = live[index]?.value || "\u00a0";
+    text.textContent = live[index]?.value || control.getAttribute("placeholder") || "\u00a0";
     text.style.display = "inline-block";
     text.style.fontWeight = "600";
+    if (control.tagName === "TEXTAREA") text.style.whiteSpace = "pre-wrap";
     control.replaceWith(text);
   });
 
@@ -44,10 +46,10 @@ function buildPaperCopy(sheet: HTMLElement) {
   return copy;
 }
 
-async function captureSheet(root: HTMLElement) {
+async function captureSheet(root: HTMLElement, selector: string) {
   const html2canvas = (await import("html2canvas")).default;
-  const sheet = root.querySelector<HTMLElement>(".movement-order-sheet");
-  if (!sheet) throw new Error("The movement order is not ready to print.");
+  const sheet = root.querySelector<HTMLElement>(selector);
+  if (!sheet) throw new Error("The sheet is not ready to print.");
 
   const holder = document.createElement("div");
   holder.style.position = "fixed";
@@ -76,8 +78,8 @@ async function captureSheet(root: HTMLElement) {
   }
 }
 
-async function buildMovementOrderPdf(root: HTMLElement) {
-  const image = await captureSheet(root);
+async function buildSheetPdf(root: HTMLElement, selector: string) {
+  const image = await captureSheet(root, selector);
   const jspdfMod: any = await import("jspdf");
   const jsPDF = jspdfMod.jsPDF ?? jspdfMod.default;
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -92,22 +94,31 @@ async function buildMovementOrderPdf(root: HTMLElement) {
     drawW = drawH * image.ratio;
   }
   const x = (pageW - drawW) / 2;
-  const y = (pageH - drawH) / 2;
+  // Short sheets such as the payslip start near the top rather than floating mid-page.
+  const y = Math.min((pageH - drawH) / 2, 10);
   pdf.addImage(image.src, "PNG", x, y, drawW, drawH, undefined, "FAST");
   return pdf;
 }
 
+export async function downloadSheetPdf(root: HTMLElement, selector: string, fileName: string) {
+  const pdf = await buildSheetPdf(root, selector);
+  saveBlob(pdf.output("blob"), fileName);
+}
+
 export async function downloadMovementOrderPdf(root: HTMLElement, person: MovementOrderPerson) {
-  const pdf = await buildMovementOrderPdf(root);
-  saveBlob(pdf.output("blob"), movementOrderFileName(person));
+  await downloadSheetPdf(root, ".movement-order-sheet", movementOrderFileName(person));
 }
 
 export async function printMovementOrderPdf(root: HTMLElement) {
-  const pdf = await buildMovementOrderPdf(root);
+  await printSheetPdf(root, ".movement-order-sheet", "Movement_Order.pdf");
+}
+
+export async function printSheetPdf(root: HTMLElement, selector: string, fileName: string) {
+  const pdf = await buildSheetPdf(root, selector);
   const blob = pdf.output("blob");
   const url = URL.createObjectURL(blob);
   const frame = document.createElement("iframe");
-  frame.setAttribute("title", "Movement order");
+  frame.setAttribute("title", fileName);
   frame.style.position = "fixed";
   frame.style.right = "0";
   frame.style.bottom = "0";
@@ -119,7 +130,7 @@ export async function printMovementOrderPdf(root: HTMLElement) {
     const timer = window.setTimeout(() => {
       frame.remove();
       URL.revokeObjectURL(url);
-      reject(new Error("The movement order could not be opened for print."));
+      reject(new Error("The sheet could not be opened for print."));
     }, 20000);
     frame.onload = () => {
       window.clearTimeout(timer);
@@ -128,7 +139,7 @@ export async function printMovementOrderPdf(root: HTMLElement) {
         frame.contentWindow?.print();
         resolve();
       } catch {
-        saveBlob(blob, "Movement_Order.pdf");
+        saveBlob(blob, fileName);
         resolve();
       }
       window.setTimeout(() => {

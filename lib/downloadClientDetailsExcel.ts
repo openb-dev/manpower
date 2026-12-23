@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { groupClientDetails, prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
+import { buildClientDepartments, prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -62,43 +62,47 @@ export async function downloadClientDetailsExcel({
   headerRow.height = 32;
 
   const thin = { style: "thin" as const };
-  groupClientDetails(prepareClientDetailsRows(rows)).forEach((sites, departmentIndex) => {
-    const departmentStart = sheet.rowCount + 1;
-    sites.flat().forEach((row) => {
+  buildClientDepartments(prepareClientDetailsRows(rows)).forEach((department, departmentIndex) => {
+    const { locations } = department;
+    // Locations are numbered lists in one merged cell, separate from the officer rows beside them.
+    const list = (values: string[]) =>
+      locations.length > 1 ? values.map((value, i) => `${i + 1}. ${value || "-"}`).join("\n") : values[0] || "";
+    const names = list(locations.map((entry) => entry.location));
+    const websites = list(locations.map((entry) => entry.websiteLink));
+    const addresses = list(locations.map((entry) => entry.officeAddress));
+    const officers = department.officers.length ? department.officers : [undefined];
+    const first = sheet.rowCount + 1;
+    const textLines = (value: string, width: number) =>
+      value.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0);
+    const needed = Math.max(textLines(names, 18), textLines(websites, 18), textLines(addresses, 28)) * 12;
+
+    officers.forEach((officer) => {
       const r = sheet.addRow([
         departmentIndex + 1,
-        row.departmentName || "",
-        row.location || "",
-        row.officerName || "",
-        row.designation || "",
-        row.contactOfficial || "",
-        row.contactPersonal || "",
-        row.whatsappNumber || "",
-        row.emailOfficial || "",
-        row.emailPersonal || "",
-        row.websiteLink || "",
-        row.officeAddress || "",
-        row.remarks || "",
+        department.departmentName,
+        names,
+        officer?.officerName || "",
+        officer?.designation || "",
+        officer?.contactOfficial || "",
+        officer?.contactPersonal || "",
+        officer?.whatsappNumber || "",
+        officer?.emailOfficial || "",
+        officer?.emailPersonal || "",
+        websites,
+        addresses,
+        officer?.remarks || "",
       ]);
       r.eachCell({ includeEmpty: true }, (cell) => {
         cell.font = { size: 9, name: "Calibri" };
         cell.border = { top: thin, left: thin, bottom: thin, right: thin };
-        cell.alignment = { vertical: "middle", wrapText: true };
+        cell.alignment = { vertical: "top", wrapText: true };
       });
+      if (needed > officers.length * 15) r.height = Math.ceil(needed / officers.length);
     });
-    const merge = (column: number, from: number, count: number) => {
-      if (count > 1) sheet.mergeCells(from, column, from + count - 1, column);
-    };
-    // Sl. No. and department are one cell per department, location one per site.
-    merge(1, departmentStart, sites.flat().length);
-    merge(2, departmentStart, sites.flat().length);
-    let siteStart = departmentStart;
-    sites.forEach((officers) => {
-      merge(3, siteStart, officers.length);
-      if (officers.every((row) => row.websiteLink === officers[0].websiteLink)) merge(11, siteStart, officers.length);
-      if (officers.every((row) => row.officeAddress === officers[0].officeAddress)) merge(12, siteStart, officers.length);
-      siteStart += officers.length;
-    });
+
+    if (officers.length > 1) {
+      for (const column of [1, 2, 3, 11, 12]) sheet.mergeCells(first, column, first + officers.length - 1, column);
+    }
   });
 
   [8, 18, 18, 16, 14, 16, 16, 14, 20, 20, 18, 28, 18].forEach((w, i) => {

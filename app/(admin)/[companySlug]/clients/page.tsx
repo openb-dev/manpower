@@ -6,16 +6,33 @@ import { Contact, Download, Plus, Trash2, X } from "lucide-react";
 import { loadClientDetailsBook } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { downloadClientDetailsExcel } from "@/lib/downloadClientDetailsExcel";
-import { groupClientDetails, prepareClientDetailsRows, sharedClientValue } from "@/lib/clientDetailsOrder";
+import {
+  buildClientDepartments,
+  prepareClientDetailsRows,
+  type ClientDepartment,
+  type ClientLocation,
+  type ClientOfficer,
+} from "@/lib/clientDetailsOrder";
 
 const FIELD =
   "w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white";
 const CELL = "border border-slate-400 p-1.5";
 const ADD_LINK = "mt-1 block text-[10px] font-bold text-indigo-700 hover:underline";
 
-const emptyOfficer = {
-  key: "",
-  id: "",
+type Officer = ClientOfficer & { key: string };
+type Location = ClientLocation & { key: string };
+
+type DepartmentForm = {
+  ids: string[];
+  departmentName: string;
+  locations: Location[];
+  officers: Officer[];
+};
+
+const newKey = () => Math.random().toString(36).slice(2);
+const newLocation = (): Location => ({ key: newKey(), location: "", officeAddress: "", websiteLink: "" });
+const newOfficer = (): Officer => ({
+  key: newKey(),
   officerName: "",
   designation: "",
   contactOfficial: "",
@@ -24,29 +41,9 @@ const emptyOfficer = {
   emailOfficial: "",
   emailPersonal: "",
   remarks: "",
-};
+});
 
-type Officer = typeof emptyOfficer;
-
-type Site = {
-  key: string;
-  location: string;
-  officeAddress: string;
-  websiteLink: string;
-  officers: Officer[];
-};
-
-type DepartmentForm = {
-  ids: string[];
-  departmentName: string;
-  sites: Site[];
-};
-
-const newKey = () => Math.random().toString(36).slice(2);
-const newOfficer = (): Officer => ({ ...emptyOfficer, key: newKey() });
-const newSite = (): Site => ({ key: newKey(), location: "", officeAddress: "", websiteLink: "", officers: [newOfficer()] });
-
-const OFFICER_FIELDS: { name: Exclude<keyof Officer, "key" | "id">; label: string; type?: string }[] = [
+const OFFICER_FIELDS: { name: keyof ClientOfficer; label: string; type?: string }[] = [
   { name: "officerName", label: "Officer Name" },
   { name: "designation", label: "Designation" },
   { name: "contactOfficial", label: "Contact Number (Official)" },
@@ -56,21 +53,6 @@ const OFFICER_FIELDS: { name: Exclude<keyof Officer, "key" | "id">; label: strin
   { name: "emailPersonal", label: "Email ID (Personal)", type: "email" },
   { name: "remarks", label: "Remarks" },
 ];
-
-function toSite(rows: any[]): Site {
-  return {
-    key: newKey(),
-    location: rows[0].location || "",
-    officeAddress: sharedClientValue(rows, "officeAddress"),
-    websiteLink: sharedClientValue(rows, "websiteLink"),
-    officers: rows.map((row) => {
-      const officer = newOfficer();
-      officer.id = row.id;
-      for (const field of OFFICER_FIELDS) officer[field.name] = row[field.name] || "";
-      return officer;
-    }),
-  };
-}
 
 export default function ClientsDetailsPage() {
   const params = useParams();
@@ -105,44 +87,45 @@ export default function ClientsDetailsPage() {
 
   function openNew() {
     setFocusKey("");
-    setForm({ ids: [], departmentName: "", sites: [newSite()] });
+    setForm({ ids: [], departmentName: "", locations: [newLocation()], officers: [newOfficer()] });
   }
 
-  /** Opens the whole department, optionally with a new location or a new officer at one location. */
-  function openDepartment(department: any[][], add?: "location" | number) {
-    const sites = department.map(toSite);
+  /** Opens the whole department, optionally with one more blank location or officer. */
+  function openDepartment(department: ClientDepartment, add?: "location" | "officer") {
+    const locations: Location[] = department.locations.map((entry) => ({ ...entry, key: newKey() }));
+    const officers: Officer[] = department.officers.map(({ rowIds: _rowIds, ...entry }) => ({ ...entry, key: newKey() }));
     let added = "";
     if (add === "location") {
-      const site = newSite();
-      sites.push(site);
-      added = site.key;
-    } else if (add !== undefined) {
+      const location = newLocation();
+      locations.push(location);
+      added = location.key;
+    } else if (add === "officer") {
       const officer = newOfficer();
-      sites[add].officers.push(officer);
+      officers.push(officer);
       added = officer.key;
     }
     setFocusKey(added);
-    setForm({
-      ids: department.flat().map((row) => row.id),
-      departmentName: department[0][0].departmentName || "",
-      sites,
-    });
+    setForm({ ids: department.ids, departmentName: department.departmentName, locations, officers });
   }
 
-  function patchSite(siteKey: string, change: (site: Site) => Site) {
-    setForm((f) => f && { ...f, sites: f.sites.map((s) => (s.key === siteKey ? change(s) : s)) });
+  function patchLocation(key: string, changes: Partial<ClientLocation>) {
+    setForm((f) => f && { ...f, locations: f.locations.map((l) => (l.key === key ? { ...l, ...changes } : l)) });
   }
 
-  function addOfficer(siteKey: string) {
+  function patchOfficer(key: string, changes: Partial<ClientOfficer>) {
+    setForm((f) => f && { ...f, officers: f.officers.map((o) => (o.key === key ? { ...o, ...changes } : o)) });
+  }
+
+  function addLocation() {
+    const location = newLocation();
+    setFocusKey(location.key);
+    setForm((f) => f && { ...f, locations: [...f.locations, location] });
+  }
+
+  function addOfficer() {
     const officer = newOfficer();
     setFocusKey(officer.key);
-    patchSite(siteKey, (site) => ({ ...site, officers: [...site.officers, officer] }));
-  }
-
-  function addSite() {
-    const site = newSite();
-    setFocusKey(site.key);
-    setForm((f) => f && { ...f, sites: [...f.sites, site] });
+    setForm((f) => f && { ...f, officers: [...f.officers, officer] });
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -166,25 +149,33 @@ export default function ClientsDetailsPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this officer?")) return;
+  async function post(body: Record<string, unknown>) {
     const res = await fetch(`/api/admin/${companySlug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "DELETE_CLIENT_DETAIL", id }),
+      body: JSON.stringify(body),
     });
     const data = await readApiJson(res);
-    if (!res.ok) {
-      alert(friendlyPublicError(data?.error || "Could not delete."));
-      return;
+    if (!res.ok) alert(friendlyPublicError(data?.error || "Could not delete."));
+    return res.ok;
+  }
+
+  async function removeOfficer(officer: ClientDepartment["officers"][number]) {
+    if (!confirm(`Delete officer ${officer.officerName || ""}?`)) return;
+    if (await post({ action: "REMOVE_CLIENT_OFFICER", ids: officer.rowIds })) loadData();
+  }
+
+  async function removeDepartment(department: ClientDepartment) {
+    if (!confirm(`Delete ${department.departmentName || "this entry"} and its locations?`)) return;
+    for (const id of department.ids) {
+      if (!(await post({ action: "DELETE_CLIENT_DETAIL", id }))) break;
     }
     loadData();
   }
 
   const companyName = company?.legalName || company?.shortName || "M/s. N.K. Enterprise";
   const displayRows = useMemo(() => prepareClientDetailsRows(rows), [rows]);
-  const departments = useMemo(() => groupClientDetails(displayRows), [displayRows]);
-  const officerCount = form ? form.sites.reduce((count, site) => count + site.officers.length, 0) : 0;
+  const departments = useMemo(() => buildClientDepartments(displayRows), [displayRows]);
 
   return (
     <div className="space-y-5">
@@ -196,7 +187,7 @@ export default function ClientsDetailsPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">CLIENTS DETAILS</h1>
           <p className="text-sm text-slate-500">
-            Departments A–Z. Each department can have several site locations, and each location several officers.
+            Departments A–Z. Each department keeps its site locations and its officers as two separate lists.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -226,13 +217,13 @@ export default function ClientsDetailsPage() {
         <div className="p-6 text-red-700 bg-red-50 border border-red-200 rounded-xl">{error}</div>
       ) : (
         <div className="overflow-x-auto border border-slate-400 bg-white rounded-lg shadow-sm">
-          <table className="min-w-[2200px] w-max text-[10px] text-slate-800 border-collapse">
+          <table className="min-w-[1800px] w-max text-[10px] text-slate-800 border-collapse">
             <thead>
               <tr className="bg-slate-100">
                 {[
                   ["Sl. No.", "min-w-[48px]"],
                   ["Department Name", "min-w-[160px]"],
-                  ["Site Location / City / Town", "min-w-[140px]"],
+                  ["Site Locations", "min-w-[260px]"],
                   ["Officer Name", "min-w-[140px]"],
                   ["Designation", "min-w-[120px]"],
                   ["Contact Number (Official)", "min-w-[130px]"],
@@ -240,8 +231,6 @@ export default function ClientsDetailsPage() {
                   ["WhatsApp Number", "min-w-[120px]"],
                   ["Email ID (Official)", "min-w-[160px]"],
                   ["Email ID (Personal)", "min-w-[160px]"],
-                  ["Website Link", "min-w-[160px]"],
-                  ["Office address", "min-w-[220px]"],
                   ["Remarks", "min-w-[140px]"],
                   ["Action", "min-w-[88px]"],
                 ].map(([label, width]) => (
@@ -251,72 +240,69 @@ export default function ClientsDetailsPage() {
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {departments.length === 0 ? (
+            {departments.length === 0 ? (
+              <tbody>
                 <tr>
-                  <td colSpan={14} className="border border-slate-400 p-8 text-center text-slate-400">
+                  <td colSpan={12} className="border border-slate-400 p-8 text-center text-slate-400">
                     No clients yet. Add a department.
                   </td>
                 </tr>
-              ) : (
-                departments.map((department, departmentIndex) => {
-                  const departmentSize = department.flat().length;
-                  return department.map((officers, siteIndex) => {
-                    // One merged cell when every officer at the site has the same value, otherwise one per officer.
-                    const sameWebsite = officers.every((r) => r.websiteLink === officers[0].websiteLink);
-                    const sameAddress = officers.every((r) => r.officeAddress === officers[0].officeAddress);
-                    return officers.map((row, i) => (
-                      <tr key={row.id} className="hover:bg-indigo-50/40">
-                        {siteIndex === 0 && i === 0 ? (
+              </tbody>
+            ) : (
+              departments.map((department, departmentIndex) => {
+                const officers = department.officers.length ? department.officers : [null];
+                return (
+                  <tbody key={department.ids[0]}>
+                    {officers.map((officer, i) => (
+                      <tr key={i} className="hover:bg-indigo-50/40">
+                        {i === 0 ? (
                           <>
-                            <td rowSpan={departmentSize} className={`${CELL} text-center align-top`}>
+                            <td rowSpan={officers.length} className={`${CELL} text-center align-top`}>
                               {departmentIndex + 1}
                             </td>
-                            <td rowSpan={departmentSize} className={`${CELL} font-semibold align-top`}>
-                              {row.departmentName || "—"}
+                            <td rowSpan={officers.length} className={`${CELL} font-semibold align-top`}>
+                              {department.departmentName || "—"}
+                              <button type="button" onClick={() => openDepartment(department, "officer")} className={ADD_LINK}>
+                                + Add officer
+                              </button>
+                            </td>
+                            <td rowSpan={officers.length} className={`${CELL} align-top`}>
+                              {department.locations.length === 0 ? "—" : null}
+                              <ul className="space-y-1.5">
+                                {department.locations.map((entry, n) => (
+                                  <li key={n} className="max-w-[300px]">
+                                    <span className="font-semibold">
+                                      {department.locations.length > 1 ? `${n + 1}. ` : ""}
+                                      {entry.location || "—"}
+                                    </span>
+                                    {entry.officeAddress ? <span className="block">{entry.officeAddress}</span> : null}
+                                    {entry.websiteLink ? (
+                                      <a
+                                        href={entry.websiteLink.startsWith("http") ? entry.websiteLink : `https://${entry.websiteLink}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="block text-blue-700 hover:underline break-all"
+                                      >
+                                        {entry.websiteLink}
+                                      </a>
+                                    ) : null}
+                                  </li>
+                                ))}
+                              </ul>
                               <button type="button" onClick={() => openDepartment(department, "location")} className={ADD_LINK}>
                                 + Add location
                               </button>
                             </td>
                           </>
                         ) : null}
-                        {i === 0 ? (
-                          <td rowSpan={officers.length} className={`${CELL} align-top`}>
-                            {row.location || "—"}
-                            <button type="button" onClick={() => openDepartment(department, siteIndex)} className={ADD_LINK}>
-                              + Add officer
-                            </button>
-                          </td>
-                        ) : null}
-                        <td className={CELL}>{row.officerName || "—"}</td>
-                        <td className={CELL}>{row.designation || "—"}</td>
-                        <td className={`${CELL} font-mono whitespace-nowrap`}>{row.contactOfficial || "—"}</td>
-                        <td className={`${CELL} font-mono whitespace-nowrap`}>{row.contactPersonal || "—"}</td>
-                        <td className={`${CELL} font-mono whitespace-nowrap`}>{row.whatsappNumber || "—"}</td>
-                        <td className={`${CELL} whitespace-nowrap`}>{row.emailOfficial || "—"}</td>
-                        <td className={`${CELL} whitespace-nowrap`}>{row.emailPersonal || "—"}</td>
-                        {!sameWebsite || i === 0 ? (
-                          <td rowSpan={sameWebsite ? officers.length : 1} className={`${CELL} align-top`}>
-                            {row.websiteLink ? (
-                              <a
-                                href={row.websiteLink.startsWith("http") ? row.websiteLink : `https://${row.websiteLink}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-blue-700 hover:underline break-all"
-                              >
-                                {row.websiteLink}
-                              </a>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                        ) : null}
-                        {!sameAddress || i === 0 ? (
-                          <td rowSpan={sameAddress ? officers.length : 1} className={`${CELL} align-top`}>
-                            {row.officeAddress || "—"}
-                          </td>
-                        ) : null}
-                        <td className={CELL}>{row.remarks || "—"}</td>
+                        <td className={CELL}>{officer?.officerName || "—"}</td>
+                        <td className={CELL}>{officer?.designation || "—"}</td>
+                        <td className={`${CELL} font-mono whitespace-nowrap`}>{officer?.contactOfficial || "—"}</td>
+                        <td className={`${CELL} font-mono whitespace-nowrap`}>{officer?.contactPersonal || "—"}</td>
+                        <td className={`${CELL} font-mono whitespace-nowrap`}>{officer?.whatsappNumber || "—"}</td>
+                        <td className={`${CELL} whitespace-nowrap`}>{officer?.emailOfficial || "—"}</td>
+                        <td className={`${CELL} whitespace-nowrap`}>{officer?.emailPersonal || "—"}</td>
+                        <td className={CELL}>{officer?.remarks || "—"}</td>
                         <td className={`${CELL} text-center whitespace-nowrap`}>
                           <button
                             type="button"
@@ -327,19 +313,19 @@ export default function ClientsDetailsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleDelete(row.id)}
+                            onClick={() => void (officer ? removeOfficer(officer) : removeDepartment(department))}
                             className="inline-flex text-rose-600 hover:text-rose-800"
-                            aria-label="Delete officer"
+                            aria-label={officer ? "Delete officer" : "Delete department"}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </td>
                       </tr>
-                    ));
-                  });
-                })
-              )}
-            </tbody>
+                    ))}
+                  </tbody>
+                );
+              })
+            )}
           </table>
         </div>
       )}
@@ -369,104 +355,90 @@ export default function ClientsDetailsPage() {
                 />
               </Field>
 
-              {form.sites.map((site, siteIndex) => (
-                <section key={site.key} className="rounded-xl border-2 border-indigo-200 p-3 space-y-3">
-                  <BlockHeader
-                    title={`Location ${siteIndex + 1}`}
-                    onRemove={
-                      form.sites.length > 1
-                        ? () => setForm({ ...form, sites: form.sites.filter((s) => s.key !== site.key) })
-                        : undefined
-                    }
-                  />
-                  <Field label="Site Location / City / Town">
-                    <input
-                      autoFocus={focusKey === site.key}
-                      required={form.sites.length > 1}
-                      value={site.location}
-                      onChange={(e) => patchSite(site.key, (s) => ({ ...s, location: e.target.value }))}
-                      className={FIELD}
+              <section className="rounded-xl border-2 border-emerald-200 p-3 space-y-3">
+                <h4 className="text-sm font-extrabold text-emerald-800">Site locations</h4>
+                {form.locations.map((location, index) => (
+                  <fieldset key={location.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                    <BlockHeader
+                      title={`Location ${index + 1}`}
+                      onRemove={() => setForm({ ...form, locations: form.locations.filter((l) => l.key !== location.key) })}
                     />
-                  </Field>
-                  <Field label="Office address">
-                    <textarea
-                      rows={2}
-                      value={site.officeAddress}
-                      onChange={(e) => patchSite(site.key, (s) => ({ ...s, officeAddress: e.target.value }))}
-                      className={FIELD}
-                    />
-                  </Field>
-                  <Field label="Website Link">
-                    <input
-                      value={site.websiteLink}
-                      onChange={(e) => patchSite(site.key, (s) => ({ ...s, websiteLink: e.target.value }))}
-                      className={FIELD}
-                      placeholder="https://..."
-                    />
-                  </Field>
-
-                  {site.officers.map((officer, index) => (
-                    <fieldset key={officer.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                      <BlockHeader
-                        title={`Officer ${index + 1}`}
-                        onRemove={
-                          site.officers.length > 1
-                            ? () =>
-                                patchSite(site.key, (s) => ({
-                                  ...s,
-                                  officers: s.officers.filter((o) => o.key !== officer.key),
-                                }))
-                            : undefined
-                        }
+                    <Field label="Site Location / City / Town">
+                      <input
+                        autoFocus={focusKey === location.key}
+                        value={location.location}
+                        onChange={(e) => patchLocation(location.key, { location: e.target.value })}
+                        className={FIELD}
                       />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {OFFICER_FIELDS.map((field) => (
-                          <Field key={field.name} label={field.label}>
-                            <input
-                              type={field.type || "text"}
-                              autoFocus={field.name === "officerName" && focusKey === officer.key}
-                              required={field.name === "officerName" && !officer.id && officerCount > 1}
-                              inputMode={field.name === "whatsappNumber" ? "numeric" : undefined}
-                              value={officer[field.name]}
-                              onChange={(e) => {
-                                const value =
+                    </Field>
+                    <Field label="Office address">
+                      <textarea
+                        rows={2}
+                        value={location.officeAddress}
+                        onChange={(e) => patchLocation(location.key, { officeAddress: e.target.value })}
+                        className={FIELD}
+                      />
+                    </Field>
+                    <Field label="Website Link">
+                      <input
+                        value={location.websiteLink}
+                        onChange={(e) => patchLocation(location.key, { websiteLink: e.target.value })}
+                        className={FIELD}
+                        placeholder="https://..."
+                      />
+                    </Field>
+                  </fieldset>
+                ))}
+                <button
+                  type="button"
+                  onClick={addLocation}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-emerald-300 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-bold"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  Add location
+                </button>
+              </section>
+
+              <section className="rounded-xl border-2 border-indigo-200 p-3 space-y-3">
+                <h4 className="text-sm font-extrabold text-indigo-800">Officers</h4>
+                {form.officers.map((officer, index) => (
+                  <fieldset key={officer.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                    <BlockHeader
+                      title={`Officer ${index + 1}`}
+                      onRemove={() => setForm({ ...form, officers: form.officers.filter((o) => o.key !== officer.key) })}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {OFFICER_FIELDS.map((field) => (
+                        <Field key={field.name} label={field.label}>
+                          <input
+                            type={field.type || "text"}
+                            autoFocus={field.name === "officerName" && focusKey === officer.key}
+                            inputMode={field.name === "whatsappNumber" ? "numeric" : undefined}
+                            value={officer[field.name]}
+                            onChange={(e) =>
+                              patchOfficer(officer.key, {
+                                [field.name]:
                                   field.name === "whatsappNumber"
                                     ? e.target.value.replace(/\D/g, "").slice(0, 10)
-                                    : e.target.value;
-                                patchSite(site.key, (s) => ({
-                                  ...s,
-                                  officers: s.officers.map((o) =>
-                                    o.key === officer.key ? { ...o, [field.name]: value } : o,
-                                  ),
-                                }));
-                              }}
-                              className={FIELD}
-                            />
-                          </Field>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
-
-                  <button
-                    type="button"
-                    onClick={() => addOfficer(site.key)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 border border-indigo-300 bg-indigo-50 text-indigo-800 rounded-lg text-xs font-bold"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden />
-                    Add another officer
-                  </button>
-                </section>
-              ))}
-
-              <button
-                type="button"
-                onClick={addSite}
-                className="inline-flex items-center gap-1.5 px-3 py-2 border border-emerald-300 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-bold"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Add another location
-              </button>
+                                    : e.target.value,
+                              })
+                            }
+                            className={FIELD}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+                <button
+                  type="button"
+                  onClick={addOfficer}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-indigo-300 bg-indigo-50 text-indigo-800 rounded-lg text-xs font-bold"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  Add officer
+                </button>
+              </section>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -492,15 +464,13 @@ export default function ClientsDetailsPage() {
   );
 }
 
-function BlockHeader({ title, onRemove }: { title: string; onRemove?: () => void }) {
+function BlockHeader({ title, onRemove }: { title: string; onRemove: () => void }) {
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs font-extrabold uppercase tracking-wide text-indigo-700">{title}</span>
-      {onRemove ? (
-        <button type="button" onClick={onRemove} className="text-[11px] font-bold text-rose-600 hover:underline">
-          Remove
-        </button>
-      ) : null}
+      <button type="button" onClick={onRemove} className="text-[11px] font-bold text-rose-600 hover:underline">
+        Remove
+      </button>
     </div>
   );
 }

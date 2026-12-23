@@ -16,6 +16,7 @@ import {
 import {
   deleteClientDetail,
   listClientDetails,
+  removeClientOfficer,
   saveClientDepartment,
 } from "@/modules/clientDetails/services";
 import {
@@ -648,9 +649,14 @@ export async function POST(
       const result = await saveClientDepartment(company.id, {
         ids: body.ids,
         departmentName: body.departmentName,
-        sites: body.sites,
+        locations: body.locations,
+        officers: body.officers,
       });
       return NextResponse.json(result);
+    }
+
+    if (body.action === "REMOVE_CLIENT_OFFICER") {
+      return NextResponse.json(await removeClientOfficer(company.id, body.ids));
     }
 
     if (body.action === "DELETE_CLIENT_DETAIL") {

@@ -114,6 +114,7 @@ model Company {
   labourAttendanceRows LabourAttendanceRow[]
   labourPaymentLines   LabourPaymentLine[]
   movementOrders     MovementOrder[]
+  payslips           Payslip[]
 
   @@map("companies")
 }
@@ -431,6 +432,7 @@ model Employee {
   attendances       Attendance[]
   loginUsers        User[]
   movementOrder     MovementOrder?
+  payslips          Payslip[]
 
   @@index([companyId, status])
   @@index([companyId, kind])
@@ -930,4 +932,22 @@ model MovementOrder {
 
   @@index([companyId])
   @@map("movement_orders")
+}
+
+/// Saved payslip for one employee and month.
+model Payslip {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  employeeId String   @map("employee_id")
+  monthKey   String   @map("month_key") // YYYY-MM
+  draft      Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, monthKey])
+  @@index([companyId, monthKey])
+  @@map("payslips")
 }

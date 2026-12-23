@@ -22,6 +22,7 @@ import {
   Wallet,
   BarChart3,
   ArrowRight,
+  IndianRupee,
 } from "lucide-react";
 import { loadDashboard } from "../actions";
 import { statusLabel } from "@/components/admin/SimpleGuide";
@@ -81,6 +82,7 @@ export default function DashboardPage() {
       note: "Employee table fields, then view the movement order",
       icon: FileText,
     },
+    { href: `/${companySlug}/payslips`, label: "Payslip", note: "Monthly pay slip for each employee", icon: IndianRupee },
     {
       href: `/${companySlug}/sub-contracts`,
       label: "Sub-Contractor",

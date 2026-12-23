@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/db";
 import {
+  CLIENT_LOCATION_FIELDS,
+  CLIENT_OFFICER_FIELDS,
   dedupeClientDetails,
+  hasClientLocation,
+  hasClientOfficer,
   isDuplicatePair,
   prepareClientDetailsRows,
   type ClientDetailLike,
@@ -103,95 +107,95 @@ export async function listClientDetails(companyId: string) {
   return normalizeClientDetails(companyId, rows);
 }
 
-type OfficerInput = {
-  id?: string;
-  officerName?: string;
-  designation?: string;
-  contactOfficial?: string;
-  contactPersonal?: string;
-  whatsappNumber?: string;
-  emailOfficial?: string;
-  emailPersonal?: string;
-  remarks?: string;
-};
+const text = (value: unknown) => String(value || "").trim();
 
-/** Saves one department: all of its site locations and the officers at each. */
+function pickText<K extends string>(source: unknown, keys: readonly K[]) {
+  const input = (source || {}) as Record<string, unknown>;
+  return Object.fromEntries(keys.map((key) => [key, text(input[key])])) as Record<K, string>;
+}
+
+/** Saves one department: its site locations and its officers, which are independent of each other. */
 export async function saveClientDepartment(
   companyId: string,
-  input: {
-    ids?: string[];
-    departmentName?: string;
-    sites?: { location?: string; officeAddress?: string; websiteLink?: string; officers?: OfficerInput[] }[];
-  },
+  input: { ids?: string[]; departmentName?: string; locations?: unknown[]; officers?: unknown[] },
 ) {
-  const text = (value: unknown) => String(value || "").trim();
   const departmentName = text(input.departmentName);
-  const sites = Array.isArray(input.sites) ? input.sites : [];
-  if (!sites.length || sites.some((site) => !site.officers?.length)) {
-    throw new Error("Please add at least one officer for each location.");
-  }
-  if (sites.length > 1 && sites.some((site) => !text(site.location))) {
-    throw new Error("Please enter a name for each site location.");
+  const locations = (Array.isArray(input.locations) ? input.locations : [])
+    .map((entry) => pickText(entry, CLIENT_LOCATION_FIELDS))
+    .filter(hasClientLocation);
+  const officers = (Array.isArray(input.officers) ? input.officers : [])
+    .map((entry) => pickText(entry, CLIENT_OFFICER_FIELDS))
+    .filter(hasClientOfficer)
+    .map((officer) => ({
+      ...officer,
+      whatsappNumber: officer.whatsappNumber.replace(/\D/g, "").slice(-10),
+      emailOfficial: officer.emailOfficial.toLowerCase(),
+      emailPersonal: officer.emailPersonal.toLowerCase(),
+    }));
+  if (!locations.length && !officers.length) throw new Error("Please add at least one location or officer.");
+
+  const noLocation = pickText({}, CLIENT_LOCATION_FIELDS);
+  const noOfficer = pickText({}, CLIENT_OFFICER_FIELDS);
+  let rows;
+  if (departmentName) {
+    rows = [
+      ...officers.map((officer) => ({ departmentName, ...noLocation, ...officer })),
+      ...locations.map((location) => ({ departmentName, ...noOfficer, ...location })),
+    ];
+  } else {
+    // Without a department the officer and location stay in one row, or they would come apart.
+    if (locations.length > 1 || officers.length > 1 || !officers[0]?.officerName) {
+      throw new Error("Please enter the Department Name.");
+    }
+    rows = [{ departmentName, ...noLocation, ...locations[0], ...noOfficer, ...officers[0] }];
   }
 
-  const rows = sites.flatMap((site) =>
-    (site.officers || []).map((officer) => ({
-      id: text(officer.id),
-      data: {
-        departmentName,
-        location: text(site.location),
-        officeAddress: text(site.officeAddress),
-        websiteLink: text(site.websiteLink),
-        officerName: text(officer.officerName),
-        designation: text(officer.designation),
-        contactOfficial: text(officer.contactOfficial),
-        contactPersonal: text(officer.contactPersonal),
-        whatsappNumber: text(officer.whatsappNumber).replace(/\D/g, "").slice(-10),
-        emailOfficial: text(officer.emailOfficial).toLowerCase(),
-        emailPersonal: text(officer.emailPersonal).toLowerCase(),
-        remarks: text(officer.remarks),
-      },
-    })),
-  );
-
-  if (!departmentName && (rows.length > 1 || !rows[0].data.officerName)) {
-    throw new Error("Please enter the Department Name.");
-  }
-  // Older entries may have no officer name, so it is only required for newly added officers.
-  if (rows.length > 1 && rows.some((row) => !row.id && !row.data.officerName)) {
-    throw new Error("Please enter a name for each officer.");
-  }
-
-  const editing = new Set((input.ids || []).map(String));
+  const ids = Array.from(new Set((input.ids || []).map(String)));
   const existing = await prisma.clientDetail.findMany({ where: { companyId, deletedAt: null } });
   const known = new Set(existing.map((row) => row.id));
-  if (Array.from(editing).some((id) => !known.has(id)) || rows.some((row) => row.id && !editing.has(row.id))) {
+  if (ids.some((id) => !known.has(id))) {
     throw new Error("This entry has changed. Please close it and open it again.");
   }
 
-  const others: ClientDetailLike[] = existing.filter((row) => !editing.has(row.id));
+  const others: ClientDetailLike[] = existing.filter((row) => !ids.includes(row.id));
   for (const row of rows) {
-    if (others.some((other) => isDuplicatePair(other, row.data))) {
-      throw new Error(
-        `${row.data.officerName || row.data.departmentName} is already listed under this department and location.`,
-      );
+    if (others.some((other) => isDuplicatePair(other, row))) {
+      const name = row.officerName || row.location || row.departmentName;
+      throw new Error(`${name} is already listed under this department.`);
     }
-    others.push(row.data);
+    others.push(row);
   }
 
-  const kept = new Set(rows.map((row) => row.id).filter(Boolean));
-  const removed = Array.from(editing).filter((id) => !kept.has(id));
+  // Reuse this department's rows, add any extra ones and remove those left over.
   await prisma.$transaction([
-    ...rows.map((row, i) =>
-      row.id
-        ? prisma.clientDetail.update({ where: { id: row.id }, data: row.data })
-        : prisma.clientDetail.create({ data: { companyId, ...row.data, sortOrder: existing.length + i + 1 } }),
+    ...rows.map((data, i) =>
+      ids[i]
+        ? prisma.clientDetail.update({ where: { id: ids[i] }, data })
+        : prisma.clientDetail.create({ data: { companyId, ...data, sortOrder: existing.length + i + 1 } }),
     ),
     prisma.clientDetail.updateMany({
-      where: { companyId, id: { in: removed } },
+      where: { companyId, id: { in: ids.slice(rows.length) } },
       data: { deletedAt: new Date() },
     }),
   ]);
+  return { success: true };
+}
+
+/** Removes an officer. A row that also records a location keeps the location. */
+export async function removeClientOfficer(companyId: string, ids: string[]) {
+  const rows = await prisma.clientDetail.findMany({
+    where: { companyId, id: { in: (Array.isArray(ids) ? ids : []).map(String) }, deletedAt: null },
+  });
+  if (!rows.length) throw new Error("Officer not found.");
+  const noOfficer = pickText({}, CLIENT_OFFICER_FIELDS);
+  await prisma.$transaction(
+    rows.map((row) =>
+      prisma.clientDetail.update({
+        where: { id: row.id },
+        data: hasClientLocation(row) ? noOfficer : { deletedAt: new Date() },
+      }),
+    ),
+  );
   return { success: true };
 }
 

@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { aadhaarDisplayOf, ensurePeople } from "@/lib/personIdentity";
 import { ApplicantStatus, AttendanceStatus, EmployeeKind, EmploymentCategory, Role } from "@prisma/client";
 import { isEmploymentCategory } from "@/lib/employmentCategory";
+import { dayUnitsForAttendance } from "@/lib/attendanceMarks";
+import { isMonthKey, sanitizePayslipDraft } from "@/lib/payslip";
 import { listApplicants } from "@/modules/applicants/services";
 import { ensureApplicantNumbers } from "@/lib/applicationNumbers";
 import { ensureNkDutySites, sortDutySites } from "@/lib/nkSites";
@@ -159,6 +161,56 @@ export async function loadIdCardBook(companySlug: string, search?: string) {
     },
     rows,
   });
+}
+
+async function requirePayslipEmployee(companySlug: string, employeeId: string, monthKey: string) {
+  const { company } = await requireCompany(companySlug);
+  if (!isMonthKey(monthKey)) throw new Error("Please choose the month.");
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId: company.id, deletedAt: null },
+    select: { id: true },
+  });
+  if (!employee) throw new Error("Employee not found in this company.");
+  return { companyId: company.id, employeeId: employee.id };
+}
+
+/** The saved payslip for the month, and the payable days marked in attendance (null if none marked). */
+export async function loadPayslip(companySlug: string, employeeId: string, monthKey: string) {
+  const ids = await requirePayslipEmployee(companySlug, employeeId, monthKey);
+  const [year, month] = monthKey.split("-").map(Number);
+  const [saved, marks] = await Promise.all([
+    prisma.payslip.findFirst({ where: { ...ids, monthKey }, select: { draft: true } }),
+    prisma.attendance.findMany({
+      where: { ...ids, nominalDate: { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)) } },
+      select: { status: true, overtimeHours: true },
+    }),
+  ]);
+  const attendanceDays = marks.length
+    ? marks.reduce((sum, mark) => sum + dayUnitsForAttendance(mark.status, Number(mark.overtimeHours || 0)), 0)
+    : null;
+  return toClientJson({ draft: saved?.draft ?? null, attendanceDays });
+}
+
+/** Employees who already have a payslip for the month. */
+export async function listPayslipEmployeeIds(companySlug: string, monthKey: string) {
+  const { company } = await requireCompany(companySlug);
+  if (!isMonthKey(monthKey)) return [];
+  const rows = await prisma.payslip.findMany({
+    where: { companyId: company.id, monthKey },
+    select: { employeeId: true },
+  });
+  return rows.map((row) => row.employeeId);
+}
+
+export async function savePayslip(companySlug: string, employeeId: string, monthKey: string, draft: unknown) {
+  const ids = await requirePayslipEmployee(companySlug, employeeId, monthKey);
+  const clean = sanitizePayslipDraft(draft);
+  await prisma.payslip.upsert({
+    where: { employeeId_monthKey: { employeeId: ids.employeeId, monthKey } },
+    create: { ...ids, monthKey, draft: clean },
+    update: { draft: clean },
+  });
+  return { success: true };
 }
 
 export async function loadMovementOrderBook(companySlug: string, search?: string) {

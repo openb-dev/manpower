@@ -3,16 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, Users, Building2, CalendarCheck, Phone, CreditCard, FileText } from "lucide-react";
+import { ClipboardList, Users, Building2, CalendarCheck, Phone, CreditCard, FileText, IndianRupee } from "lucide-react";
 
 interface HrmHeaderProps {
   companySlug: string;
-  activeTab: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "sub-contracts" | "attendance";
+  activeTab: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "sub-contracts" | "attendance";
 }
 
 export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   const tabs: {
-    id: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "sub-contracts" | "attendance";
+    id: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "sub-contracts" | "attendance";
     label: string;
     icon: LucideIcon;
     href: string;
@@ -52,6 +52,13 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       icon: FileText,
       href: `/${companySlug}/movement-orders`,
       desc: "Employee table fields, then view the movement order.",
+    },
+    {
+      id: "payslips",
+      label: "Payslip",
+      icon: IndianRupee,
+      href: `/${companySlug}/payslips`,
+      desc: "Monthly pay slip for each employee.",
     },
     {
       id: "sub-contracts",

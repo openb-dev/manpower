@@ -96,7 +96,7 @@ function ageFromDob(value: unknown) {
   return age >= 0 ? String(age) : "";
 }
 
-function designationOf(person: any) {
+export function designationOf(person: any) {
   const job = text(person?.jobRole?.name);
   const category = text(person?.roleCategory?.name);
   if (category && !/^(others|civilian|general .+)$/i.test(category)) return category;

@@ -108,32 +108,36 @@ function sameClientName(a: ClientDetailLike, b: ClientDetailLike) {
   return Boolean(nameA && nameB && nameA === nameB);
 }
 
-/** Officers are listed together when both their department and site location match. */
-export function clientGroupKey(row: ClientDetailLike) {
+function clientSiteKey(row: ClientDetailLike) {
   return `${normText(row.departmentName)}|${normText(row.location)}`;
 }
 
-/** One array per department + site location, in the order given. Rows with neither stay on their own. */
-export function groupClientDetails<T extends ClientDetailLike>(rows: T[]): T[][] {
+function groupBy<T>(rows: T[], keyOf: (row: T, index: number) => string): T[][] {
   const groups = new Map<string, T[]>();
   rows.forEach((row, i) => {
-    const key = clientGroupKey(row);
-    const mapKey = key === "|" ? `single-${row.id || i}` : key;
-    const group = groups.get(mapKey);
+    const key = keyOf(row, i);
+    const group = groups.get(key);
     if (group) group.push(row);
-    else groups.set(mapKey, [row]);
+    else groups.set(key, [row]);
   });
   return Array.from(groups.values());
 }
 
-/** A group-wide field such as office address. Differing values are all kept, so none is lost on save. */
+/** Department → site location → officers, in the order given. Rows without a department stay on their own. */
+export function groupClientDetails<T extends ClientDetailLike>(rows: T[]): T[][][] {
+  return groupBy(rows, (row, i) => normText(row.departmentName) || `single-${row.id || i}`).map((department) =>
+    groupBy(department, (row) => normText(row.location)),
+  );
+}
+
+/** A site-wide field such as office address. Differing values are all kept, so none is lost on save. */
 export function sharedClientValue(rows: ClientDetailLike[], key: "officeAddress" | "websiteLink") {
   return Array.from(new Set(rows.map((row) => String(row[key] || "").trim()).filter(Boolean))).join("; ");
 }
 
 /** The same officer may appear under another department or site, so those are not duplicates. */
 export function isDuplicatePair(a: ClientDetailLike, b: ClientDetailLike) {
-  if (clientGroupKey(a) !== clientGroupKey(b)) return false;
+  if (clientSiteKey(a) !== clientSiteKey(b)) return false;
   if (!sameClientName(a, b)) return false;
   const mA = mobilesOf(a);
   const mB = mobilesOf(b);

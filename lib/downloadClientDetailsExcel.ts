@@ -62,11 +62,11 @@ export async function downloadClientDetailsExcel({
   headerRow.height = 32;
 
   const thin = { style: "thin" as const };
-  groupClientDetails(prepareClientDetailsRows(rows)).forEach((group, groupIndex) => {
-    const first = sheet.rowCount + 1;
-    group.forEach((row) => {
+  groupClientDetails(prepareClientDetailsRows(rows)).forEach((sites, departmentIndex) => {
+    const departmentStart = sheet.rowCount + 1;
+    sites.flat().forEach((row) => {
       const r = sheet.addRow([
-        groupIndex + 1,
+        departmentIndex + 1,
         row.departmentName || "",
         row.location || "",
         row.officerName || "",
@@ -86,13 +86,19 @@ export async function downloadClientDetailsExcel({
         cell.alignment = { vertical: "middle", wrapText: true };
       });
     });
-    if (group.length < 2) return;
-    const last = sheet.rowCount;
-    // Sl. No., department and site are one cell per group; website and address only when they all match.
-    const columns = [1, 2, 3];
-    if (group.every((row) => row.websiteLink === group[0].websiteLink)) columns.push(11);
-    if (group.every((row) => row.officeAddress === group[0].officeAddress)) columns.push(12);
-    columns.forEach((column) => sheet.mergeCells(first, column, last, column));
+    const merge = (column: number, from: number, count: number) => {
+      if (count > 1) sheet.mergeCells(from, column, from + count - 1, column);
+    };
+    // Sl. No. and department are one cell per department, location one per site.
+    merge(1, departmentStart, sites.flat().length);
+    merge(2, departmentStart, sites.flat().length);
+    let siteStart = departmentStart;
+    sites.forEach((officers) => {
+      merge(3, siteStart, officers.length);
+      if (officers.every((row) => row.websiteLink === officers[0].websiteLink)) merge(11, siteStart, officers.length);
+      if (officers.every((row) => row.officeAddress === officers[0].officeAddress)) merge(12, siteStart, officers.length);
+      siteStart += officers.length;
+    });
   });
 
   [8, 18, 18, 16, 14, 16, 16, 14, 20, 20, 18, 28, 18].forEach((w, i) => {

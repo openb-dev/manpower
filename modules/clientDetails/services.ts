@@ -115,47 +115,50 @@ type OfficerInput = {
   remarks?: string;
 };
 
-/** Saves every officer listed under one department + site location. */
-export async function saveClientGroup(
+/** Saves one department: all of its site locations and the officers at each. */
+export async function saveClientDepartment(
   companyId: string,
   input: {
     ids?: string[];
     departmentName?: string;
-    location?: string;
-    officeAddress?: string;
-    websiteLink?: string;
-    officers?: OfficerInput[];
+    sites?: { location?: string; officeAddress?: string; websiteLink?: string; officers?: OfficerInput[] }[];
   },
 ) {
   const text = (value: unknown) => String(value || "").trim();
-  const shared = {
-    departmentName: text(input.departmentName),
-    location: text(input.location),
-    officeAddress: text(input.officeAddress),
-    websiteLink: text(input.websiteLink),
-  };
-  const officers = Array.isArray(input.officers) ? input.officers : [];
-  if (!officers.length) throw new Error("Please add at least one officer.");
-
-  const rows = officers.map((officer) => ({
-    id: text(officer.id),
-    data: {
-      ...shared,
-      officerName: text(officer.officerName),
-      designation: text(officer.designation),
-      contactOfficial: text(officer.contactOfficial),
-      contactPersonal: text(officer.contactPersonal),
-      whatsappNumber: text(officer.whatsappNumber).replace(/\D/g, "").slice(-10),
-      emailOfficial: text(officer.emailOfficial).toLowerCase(),
-      emailPersonal: text(officer.emailPersonal).toLowerCase(),
-      remarks: text(officer.remarks),
-    },
-  }));
-
-  if (rows.length === 1 && !shared.departmentName && !rows[0].data.officerName) {
-    throw new Error("Please enter Department Name or Officer Name.");
+  const departmentName = text(input.departmentName);
+  const sites = Array.isArray(input.sites) ? input.sites : [];
+  if (!sites.length || sites.some((site) => !site.officers?.length)) {
+    throw new Error("Please add at least one officer for each location.");
   }
-  if (rows.length > 1 && rows.some((row) => !row.data.officerName)) {
+  if (sites.length > 1 && sites.some((site) => !text(site.location))) {
+    throw new Error("Please enter a name for each site location.");
+  }
+
+  const rows = sites.flatMap((site) =>
+    (site.officers || []).map((officer) => ({
+      id: text(officer.id),
+      data: {
+        departmentName,
+        location: text(site.location),
+        officeAddress: text(site.officeAddress),
+        websiteLink: text(site.websiteLink),
+        officerName: text(officer.officerName),
+        designation: text(officer.designation),
+        contactOfficial: text(officer.contactOfficial),
+        contactPersonal: text(officer.contactPersonal),
+        whatsappNumber: text(officer.whatsappNumber).replace(/\D/g, "").slice(-10),
+        emailOfficial: text(officer.emailOfficial).toLowerCase(),
+        emailPersonal: text(officer.emailPersonal).toLowerCase(),
+        remarks: text(officer.remarks),
+      },
+    })),
+  );
+
+  if (!departmentName && (rows.length > 1 || !rows[0].data.officerName)) {
+    throw new Error("Please enter the Department Name.");
+  }
+  // Older entries may have no officer name, so it is only required for newly added officers.
+  if (rows.length > 1 && rows.some((row) => !row.id && !row.data.officerName)) {
     throw new Error("Please enter a name for each officer.");
   }
 
@@ -170,7 +173,7 @@ export async function saveClientGroup(
   for (const row of rows) {
     if (others.some((other) => isDuplicatePair(other, row.data))) {
       throw new Error(
-        `${row.data.officerName || row.data.departmentName} is already listed under this department and site.`,
+        `${row.data.officerName || row.data.departmentName} is already listed under this department and location.`,
       );
     }
     others.push(row.data);

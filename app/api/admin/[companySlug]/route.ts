@@ -16,7 +16,7 @@ import {
 import {
   deleteClientDetail,
   listClientDetails,
-  saveClientGroup,
+  saveClientDepartment,
 } from "@/modules/clientDetails/services";
 import {
   deleteSubContract,
@@ -644,14 +644,11 @@ export async function POST(
       return NextResponse.json({ id: entryId, paymentMode, chequeNo: paymentMode === "CHEQUE" ? chequeNo : null });
     }
 
-    if (body.action === "SAVE_CLIENT_GROUP") {
-      const result = await saveClientGroup(company.id, {
+    if (body.action === "SAVE_CLIENT_DEPARTMENT") {
+      const result = await saveClientDepartment(company.id, {
         ids: body.ids,
         departmentName: body.departmentName,
-        location: body.location,
-        officeAddress: body.officeAddress,
-        websiteLink: body.websiteLink,
-        officers: body.officers,
+        sites: body.sites,
       });
       return NextResponse.json(result);
     }

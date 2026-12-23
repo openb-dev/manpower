@@ -32,11 +32,22 @@ export default function MovementOrderPreviewModal({
   const [savedNote, setSavedNote] = useState("");
   const [draft, setDraft] = useState<MovementOrderDraft>(() => defaultMovementOrderDraft(person));
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const fitRef = useRef<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(1);
   const company = movementOrderCompany(companySlug);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Shrink the A4 sheet to fit small screens. Below 0.6 it scrolls sideways so it stays readable.
+  useEffect(() => {
+    const box = fitRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => setZoom(Math.max(0.6, Math.min(1, box.clientWidth / 794))));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [mounted]);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,11 +150,15 @@ export default function MovementOrderPreviewModal({
         </div>
         <div ref={rootRef} className="bg-slate-100 p-4 sm:p-6">
           {busy ? <div className="mb-3 text-center text-sm font-semibold text-slate-600">{busy}</div> : null}
-          {!ready ? (
-            <div className="py-10 text-center text-sm font-semibold text-slate-600">Loading movement order...</div>
-          ) : (
-            <MovementOrderForm company={company} person={person} draft={draft} onDraftChange={setDraft} />
-          )}
+          <div ref={fitRef} className="overflow-x-auto">
+            {!ready ? (
+              <div className="py-10 text-center text-sm font-semibold text-slate-600">Loading movement order...</div>
+            ) : (
+              <div style={{ zoom }}>
+                <MovementOrderForm company={company} person={person} draft={draft} onDraftChange={setDraft} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>,

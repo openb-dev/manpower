@@ -45,7 +45,7 @@ export default function MovementOrderForm({
     : person.nominee;
 
   return (
-    <div className="movement-order-sheet mx-auto w-[794px] max-w-full bg-white p-5 text-slate-900 shadow-sm">
+    <div className="movement-order-sheet mx-auto w-[794px] bg-white p-5 text-slate-900 shadow-sm">
       <div className="border-[3px] border-slate-800 p-1">
         <div className="border border-slate-800 px-5 py-4">
           <h1 className="text-center text-[28px] font-black tracking-tight">{company.name}</h1>
@@ -140,7 +140,9 @@ export default function MovementOrderForm({
               Dist <Filled value={person.district} /> Pin Code No. <Filled value={person.pin} />
             </p>
             <p>
-              Name of Nominee with relationship <Filled value={nomineeLine} /> (WIFE/MOTHER)
+              Name of Nominee with relationship <Filled value={nomineeLine} />
+              {/* The printed hint is only for when no relationship is filled in, either separately or inside the name. */}
+              {nomineeLine.includes("(") ? null : " (WIFE/MOTHER)"}
             </p>
             <p className="flex items-end gap-2">
               <span>Date of Birth (NOMINEE)</span>

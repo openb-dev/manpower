@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import {
   dedupeClientDetails,
+  isDuplicatePair,
   prepareClientDetailsRows,
   type ClientDetailLike,
 } from "@/lib/clientDetailsOrder";
@@ -25,24 +26,6 @@ function mapRow(row: any) {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
-}
-
-function duplicateKey(row: ClientDetailLike) {
-  const officer = String(row.officerName || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-  const dept = String(row.departmentName || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-  const name = officer || dept;
-  const mobile = [row.contactPersonal, row.contactOfficial, row.whatsappNumber]
-    .map((v) => String(v || "").replace(/\D/g, "").slice(-10))
-    .find((m) => m.length >= 8);
-  if (!name) return "";
-  if (mobile) return `n:${name}|m:${mobile}`;
-  return `n:${name}|d:${dept}|m:`;
 }
 
 async function normalizeClientDetails(companyId: string, rows: any[]) {
@@ -120,83 +103,93 @@ export async function listClientDetails(companyId: string) {
   return normalizeClientDetails(companyId, rows);
 }
 
-export async function saveClientDetail(
+type OfficerInput = {
+  id?: string;
+  officerName?: string;
+  designation?: string;
+  contactOfficial?: string;
+  contactPersonal?: string;
+  whatsappNumber?: string;
+  emailOfficial?: string;
+  emailPersonal?: string;
+  remarks?: string;
+};
+
+/** Saves every officer listed under one department + site location. */
+export async function saveClientGroup(
   companyId: string,
   input: {
-    id?: string;
+    ids?: string[];
     departmentName?: string;
-    officerName?: string;
-    designation?: string;
-    contactOfficial?: string;
-    contactPersonal?: string;
-    whatsappNumber?: string;
-    emailOfficial?: string;
-    emailPersonal?: string;
-    websiteLink?: string;
-    officeAddress?: string;
     location?: string;
-    remarks?: string;
-    sortOrder?: number;
+    officeAddress?: string;
+    websiteLink?: string;
+    officers?: OfficerInput[];
   },
 ) {
-  const data = {
-    departmentName: String(input.departmentName || "").trim(),
-    officerName: String(input.officerName || "").trim(),
-    designation: String(input.designation || "").trim(),
-    contactOfficial: String(input.contactOfficial || "").trim(),
-    contactPersonal: String(input.contactPersonal || "").trim(),
-    whatsappNumber: String(input.whatsappNumber || "").replace(/\D/g, "").slice(-10),
-    emailOfficial: String(input.emailOfficial || "").trim().toLowerCase(),
-    emailPersonal: String(input.emailPersonal || "").trim().toLowerCase(),
-    websiteLink: String(input.websiteLink || "").trim(),
-    officeAddress: String(input.officeAddress || "").trim(),
-    location: String(input.location || "").trim(),
-    remarks: String(input.remarks || "").trim(),
-    sortOrder: Number(input.sortOrder || 0),
+  const text = (value: unknown) => String(value || "").trim();
+  const shared = {
+    departmentName: text(input.departmentName),
+    location: text(input.location),
+    officeAddress: text(input.officeAddress),
+    websiteLink: text(input.websiteLink),
   };
+  const officers = Array.isArray(input.officers) ? input.officers : [];
+  if (!officers.length) throw new Error("Please add at least one officer.");
 
-  if (!data.departmentName && !data.officerName) {
+  const rows = officers.map((officer) => ({
+    id: text(officer.id),
+    data: {
+      ...shared,
+      officerName: text(officer.officerName),
+      designation: text(officer.designation),
+      contactOfficial: text(officer.contactOfficial),
+      contactPersonal: text(officer.contactPersonal),
+      whatsappNumber: text(officer.whatsappNumber).replace(/\D/g, "").slice(-10),
+      emailOfficial: text(officer.emailOfficial).toLowerCase(),
+      emailPersonal: text(officer.emailPersonal).toLowerCase(),
+      remarks: text(officer.remarks),
+    },
+  }));
+
+  if (rows.length === 1 && !shared.departmentName && !rows[0].data.officerName) {
     throw new Error("Please enter Department Name or Officer Name.");
   }
+  if (rows.length > 1 && rows.some((row) => !row.data.officerName)) {
+    throw new Error("Please enter a name for each officer.");
+  }
 
-  const incomingKey = duplicateKey(data);
-  if (incomingKey) {
-    const others = await prisma.clientDetail.findMany({
-      where: {
-        companyId,
-        deletedAt: null,
-        ...(input.id ? { id: { not: input.id } } : {}),
-      },
-    });
-    const clash = others.find((row) => duplicateKey(row) === incomingKey);
-    if (clash) {
-      throw new Error("A client with the same name and mobile number already exists.");
+  const editing = new Set((input.ids || []).map(String));
+  const existing = await prisma.clientDetail.findMany({ where: { companyId, deletedAt: null } });
+  const known = new Set(existing.map((row) => row.id));
+  if (Array.from(editing).some((id) => !known.has(id)) || rows.some((row) => row.id && !editing.has(row.id))) {
+    throw new Error("This entry has changed. Please close it and open it again.");
+  }
+
+  const others: ClientDetailLike[] = existing.filter((row) => !editing.has(row.id));
+  for (const row of rows) {
+    if (others.some((other) => isDuplicatePair(other, row.data))) {
+      throw new Error(
+        `${row.data.officerName || row.data.departmentName} is already listed under this department and site.`,
+      );
     }
+    others.push(row.data);
   }
 
-  if (input.id) {
-    const existing = await prisma.clientDetail.findFirst({
-      where: { id: input.id, companyId, deletedAt: null },
-    });
-    if (!existing) throw new Error("Client detail not found.");
-    const row = await prisma.clientDetail.update({
-      where: { id: input.id },
-      data,
-    });
-    return mapRow(row);
-  }
-
-  const count = await prisma.clientDetail.count({
-    where: { companyId, deletedAt: null },
-  });
-  const row = await prisma.clientDetail.create({
-    data: {
-      companyId,
-      ...data,
-      sortOrder: data.sortOrder || count + 1,
-    },
-  });
-  return mapRow(row);
+  const kept = new Set(rows.map((row) => row.id).filter(Boolean));
+  const removed = Array.from(editing).filter((id) => !kept.has(id));
+  await prisma.$transaction([
+    ...rows.map((row, i) =>
+      row.id
+        ? prisma.clientDetail.update({ where: { id: row.id }, data: row.data })
+        : prisma.clientDetail.create({ data: { companyId, ...row.data, sortOrder: existing.length + i + 1 } }),
+    ),
+    prisma.clientDetail.updateMany({
+      where: { companyId, id: { in: removed } },
+      data: { deletedAt: new Date() },
+    }),
+  ]);
+  return { success: true };
 }
 
 export async function deleteClientDetail(companyId: string, id: string) {

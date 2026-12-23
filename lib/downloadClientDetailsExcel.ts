@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
+import { groupClientDetails, prepareClientDetailsRows } from "@/lib/clientDetailsOrder";
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -35,6 +35,7 @@ export async function downloadClientDetailsExcel({
   const headers = [
     "Sl. No.",
     "Department Name",
+    "Site Location / City / Town",
     "Officer Name",
     "Designation",
     "Contact Number (Official)",
@@ -44,7 +45,6 @@ export async function downloadClientDetailsExcel({
     "Email ID (Personal)",
     "Website Link",
     "Office address",
-    "Location / City / Town",
     "Remarks",
   ];
   const headerRow = sheet.addRow(headers);
@@ -61,36 +61,41 @@ export async function downloadClientDetailsExcel({
   });
   headerRow.height = 32;
 
-  const ordered = prepareClientDetailsRows(rows);
-  ordered.forEach((row, i) => {
-    const r = sheet.addRow([
-      i + 1,
-      row.departmentName || "",
-      row.officerName || "",
-      row.designation || "",
-      row.contactOfficial || "",
-      row.contactPersonal || "",
-      row.whatsappNumber || "",
-      row.emailOfficial || "",
-      row.emailPersonal || "",
-      row.websiteLink || "",
-      row.officeAddress || "",
-      row.location || "",
-      row.remarks || "",
-    ]);
-    r.eachCell((cell) => {
-      cell.font = { size: 9, name: "Calibri" };
-      cell.border = {
-        top: { style: "thin" },
-        left: { style: "thin" },
-        bottom: { style: "thin" },
-        right: { style: "thin" },
-      };
-      cell.alignment = { vertical: "middle", wrapText: true };
+  const thin = { style: "thin" as const };
+  groupClientDetails(prepareClientDetailsRows(rows)).forEach((group, groupIndex) => {
+    const first = sheet.rowCount + 1;
+    group.forEach((row) => {
+      const r = sheet.addRow([
+        groupIndex + 1,
+        row.departmentName || "",
+        row.location || "",
+        row.officerName || "",
+        row.designation || "",
+        row.contactOfficial || "",
+        row.contactPersonal || "",
+        row.whatsappNumber || "",
+        row.emailOfficial || "",
+        row.emailPersonal || "",
+        row.websiteLink || "",
+        row.officeAddress || "",
+        row.remarks || "",
+      ]);
+      r.eachCell({ includeEmpty: true }, (cell) => {
+        cell.font = { size: 9, name: "Calibri" };
+        cell.border = { top: thin, left: thin, bottom: thin, right: thin };
+        cell.alignment = { vertical: "middle", wrapText: true };
+      });
     });
+    if (group.length < 2) return;
+    const last = sheet.rowCount;
+    // Sl. No., department and site are one cell per group; website and address only when they all match.
+    const columns = [1, 2, 3];
+    if (group.every((row) => row.websiteLink === group[0].websiteLink)) columns.push(11);
+    if (group.every((row) => row.officeAddress === group[0].officeAddress)) columns.push(12);
+    columns.forEach((column) => sheet.mergeCells(first, column, last, column));
   });
 
-  [8, 18, 16, 14, 16, 16, 14, 20, 20, 18, 28, 16, 18].forEach((w, i) => {
+  [8, 18, 18, 16, 14, 16, 16, 14, 20, 20, 18, 28, 18].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 

@@ -517,8 +517,8 @@ export default function ApplicantBookPage() {
         </div>
       ) : null}
 
-      {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+      {/* Table. min-w-min stretches the white card to the table's width when the screen is narrower. */}
+      <div className="min-w-min bg-white rounded-xl shadow-sm border border-slate-200">
         {loading ? (
           <div className="p-8 text-center text-slate-500 font-medium">Loading applicant records...</div>
         ) : applicants.length === 0 ? (

@@ -108,13 +108,36 @@ function sameClientName(a: ClientDetailLike, b: ClientDetailLike) {
   return Boolean(nameA && nameB && nameA === nameB);
 }
 
-function isDuplicatePair(a: ClientDetailLike, b: ClientDetailLike) {
+/** Officers are listed together when both their department and site location match. */
+export function clientGroupKey(row: ClientDetailLike) {
+  return `${normText(row.departmentName)}|${normText(row.location)}`;
+}
+
+/** One array per department + site location, in the order given. Rows with neither stay on their own. */
+export function groupClientDetails<T extends ClientDetailLike>(rows: T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  rows.forEach((row, i) => {
+    const key = clientGroupKey(row);
+    const mapKey = key === "|" ? `single-${row.id || i}` : key;
+    const group = groups.get(mapKey);
+    if (group) group.push(row);
+    else groups.set(mapKey, [row]);
+  });
+  return Array.from(groups.values());
+}
+
+/** A group-wide field such as office address. Differing values are all kept, so none is lost on save. */
+export function sharedClientValue(rows: ClientDetailLike[], key: "officeAddress" | "websiteLink") {
+  return Array.from(new Set(rows.map((row) => String(row[key] || "").trim()).filter(Boolean))).join("; ");
+}
+
+/** The same officer may appear under another department or site, so those are not duplicates. */
+export function isDuplicatePair(a: ClientDetailLike, b: ClientDetailLike) {
+  if (clientGroupKey(a) !== clientGroupKey(b)) return false;
   if (!sameClientName(a, b)) return false;
   const mA = mobilesOf(a);
   const mB = mobilesOf(b);
-  if (mA.size === 0 && mB.size === 0) {
-    return normText(a.departmentName) === normText(b.departmentName);
-  }
+  if (mA.size === 0 && mB.size === 0) return true;
   for (const m of mA) {
     if (mB.has(m)) return true;
   }
@@ -128,6 +151,11 @@ export function sortClientDetailsAz<T extends ClientDetailLike>(rows: T[]): T[] 
       numeric: true,
     });
     if (deptCmp) return deptCmp;
+    const locationCmp = String(a.location || "").localeCompare(String(b.location || ""), "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    if (locationCmp) return locationCmp;
     const officerCmp = String(a.officerName || "").localeCompare(String(b.officerName || ""), "en", {
       sensitivity: "base",
       numeric: true,
@@ -138,7 +166,7 @@ export function sortClientDetailsAz<T extends ClientDetailLike>(rows: T[]): T[] 
 }
 
 /**
- * Remove duplicate clients (same name + overlapping mobile, or same name/dept with no mobiles).
+ * Remove duplicates within one department + site: same name with an overlapping mobile, or same name with no mobiles.
  * Keeps the richer row and merges missing fields into it.
  */
 export function dedupeClientDetails<T extends ClientDetailLike>(rows: T[]): {

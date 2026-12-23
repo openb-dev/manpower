@@ -190,7 +190,7 @@ export default function EmployeeBookPage() {
         ))}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+      <div className="min-w-min bg-white rounded-xl shadow-sm border border-slate-200">
         {loading ? (
           <div className="p-8 text-center text-slate-500 font-medium">Loading employee records...</div>
         ) : employees.length === 0 ? (

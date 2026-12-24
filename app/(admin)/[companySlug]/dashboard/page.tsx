@@ -23,6 +23,7 @@ import {
   BarChart3,
   ArrowRight,
   IndianRupee,
+  Award,
 } from "lucide-react";
 import { loadDashboard } from "../actions";
 import { statusLabel } from "@/components/admin/SimpleGuide";
@@ -83,6 +84,12 @@ export default function DashboardPage() {
       icon: FileText,
     },
     { href: `/${companySlug}/payslips`, label: "Payslip", note: "Monthly pay slip for each employee", icon: IndianRupee },
+    {
+      href: `/${companySlug}/experience-certificates`,
+      label: "Experience Certificate",
+      note: "For employees who have left or been terminated",
+      icon: Award,
+    },
     {
       href: `/${companySlug}/sub-contracts`,
       label: "Sub-Contractor",

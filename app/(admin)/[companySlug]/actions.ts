@@ -7,6 +7,10 @@ import { ApplicantStatus, AttendanceStatus, EmployeeKind, EmploymentCategory, Ro
 import { isEmploymentCategory } from "@/lib/employmentCategory";
 import { dayUnitsForAttendance } from "@/lib/attendanceMarks";
 import { isMonthKey, sanitizePayslipDraft } from "@/lib/payslip";
+import {
+  defaultExperienceCertificateDraft,
+  sanitizeExperienceCertificateDraft,
+} from "@/lib/experienceCertificate";
 import { listApplicants } from "@/modules/applicants/services";
 import { ensureApplicantNumbers } from "@/lib/applicationNumbers";
 import { ensureNkDutySites, sortDutySites } from "@/lib/nkSites";
@@ -249,6 +253,7 @@ export async function saveMovementOrder(companySlug: string, employeeId: string,
     toLine2: String(payload.toLine2 ?? "").trim().slice(0, 200),
     toLine3: String(payload.toLine3 ?? "").trim().slice(0, 200),
     toLine4: String(payload.toLine4 ?? "").trim().slice(0, 200),
+    refNo: String(payload.refNo ?? "").trim().slice(0, 40),
     date: String(payload.date ?? "").trim().slice(0, 40),
     action: payload.action === "withdrawn" ? "withdrawn" : "posted",
     direction: payload.direction === "from" ? "from" : "at",
@@ -1109,6 +1114,92 @@ export async function loadReportPerson(
     applicantDocuments: employee.applicant?.documents || [],
     aadhaarDisplay,
   });
+}
+
+const LEFT_EMPLOYEE = {
+  OR: [{ status: "TERMINATED" as const }, { status: "INACTIVE" as const }, { deletedAt: { not: null } }],
+};
+
+/** Employees who have left or been terminated. These records are hidden from the working employee lists. */
+export async function loadExperienceCertificateBook(companySlug: string, search?: string) {
+  const { company } = await requireCompany(companySlug);
+  const q = search?.trim();
+  const rows = await prisma.employee.findMany({
+    where: {
+      companyId: company.id,
+      ...LEFT_EMPLOYEE,
+      ...(q
+        ? {
+            AND: [
+              {
+                OR: [
+                  { fullName: { contains: q, mode: "insensitive" as const } },
+                  { employeeCode: { contains: q, mode: "insensitive" as const } },
+                  { mobile: { contains: q } },
+                ],
+              },
+            ],
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      employeeCode: true,
+      fullName: true,
+      mobile: true,
+      status: true,
+      deletedAt: true,
+      jobRole: { select: { name: true } },
+      roleCategory: { select: { name: true } },
+      site: { select: { name: true } },
+    },
+    orderBy: [{ deletedAt: "desc" }, { fullName: "asc" }],
+    take: 500,
+  });
+  return toClientJson({ rows });
+}
+
+async function requireLeftEmployee(companySlug: string, employeeId: string) {
+  const { company } = await requireCompany(companySlug);
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId: company.id, ...LEFT_EMPLOYEE },
+    include: {
+      jobRole: { select: { name: true } },
+      roleCategory: { select: { name: true } },
+      site: { select: { name: true } },
+      applicant: {
+        select: {
+          formData: true,
+          fatherOrHusband: true,
+          gender: true,
+          presentAddress: true,
+          permanentAddress: true,
+        },
+      },
+    },
+  });
+  if (!employee) throw new Error("This employee has not left or been terminated.");
+  return { companyId: company.id, employee };
+}
+
+export async function loadExperienceCertificate(companySlug: string, employeeId: string) {
+  const { companyId, employee } = await requireLeftEmployee(companySlug, employeeId);
+  const saved = await prisma.experienceCertificate.findFirst({
+    where: { companyId, employeeId: employee.id },
+    select: { draft: true },
+  });
+  return toClientJson({ person: employee, draft: saved?.draft ?? null });
+}
+
+export async function saveExperienceCertificate(companySlug: string, employeeId: string, draft: unknown) {
+  const { companyId, employee } = await requireLeftEmployee(companySlug, employeeId);
+  const clean = sanitizeExperienceCertificateDraft(draft, defaultExperienceCertificateDraft(employee));
+  await prisma.experienceCertificate.upsert({
+    where: { employeeId: employee.id },
+    create: { companyId, employeeId: employee.id, draft: clean },
+    update: { draft: clean },
+  });
+  return { success: true };
 }
 
 export async function createClientInvoice(companySlug: string, body: any) {

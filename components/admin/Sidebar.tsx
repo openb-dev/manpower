@@ -19,6 +19,7 @@ import {
   Phone,
   CreditCard,
   FileText,
+  Award,
   ExternalLink,
   Menu,
   X,
@@ -69,6 +70,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
     { href: `/${slug}/id-cards`, label: "ID Card", icon: CreditCard, module: "employees" as OfficeModule },
     { href: `/${slug}/movement-orders`, label: "Movement Order", icon: FileText, module: "employees" as OfficeModule },
     { href: `/${slug}/payslips`, label: "Payslip", icon: IndianRupee, module: "employees" as OfficeModule },
+    { href: `/${slug}/experience-certificates`, label: "Experience Certificate", icon: Award, module: "employees" as OfficeModule },
     {
       href: `/${slug}/sub-contracts`,
       label: "Sub-Contractor",

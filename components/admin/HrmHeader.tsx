@@ -3,16 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, Users, Building2, CalendarCheck, Phone, CreditCard, FileText, IndianRupee } from "lucide-react";
+import { ClipboardList, Users, Building2, CalendarCheck, Phone, CreditCard, FileText, IndianRupee, Award } from "lucide-react";
 
 interface HrmHeaderProps {
   companySlug: string;
-  activeTab: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "sub-contracts" | "attendance";
+  activeTab: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "experience-certificates" | "sub-contracts" | "attendance";
 }
 
 export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
   const tabs: {
-    id: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "sub-contracts" | "attendance";
+    id: "applicants" | "employees" | "phone-book" | "id-cards" | "movement-orders" | "payslips" | "experience-certificates" | "sub-contracts" | "attendance";
     label: string;
     icon: LucideIcon;
     href: string;
@@ -59,6 +59,13 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       icon: IndianRupee,
       href: `/${companySlug}/payslips`,
       desc: "Monthly pay slip for each employee.",
+    },
+    {
+      id: "experience-certificates",
+      label: "Experience Certificate",
+      icon: Award,
+      href: `/${companySlug}/experience-certificates`,
+      desc: "Certificate for employees who have left or been terminated.",
     },
     {
       id: "sub-contracts",

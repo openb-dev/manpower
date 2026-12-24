@@ -36,6 +36,7 @@ export type MovementOrderDraft = {
   toLine2: string;
   toLine3: string;
   toLine4: string;
+  refNo: string;
   date: string;
   action: "posted" | "withdrawn";
   direction: "at" | "from";
@@ -147,6 +148,7 @@ export function normalizeMovementOrderDraft(raw: unknown, person: MovementOrderP
     toLine2: clipDraftText(saved.toLine2, base.toLine2),
     toLine3: clipDraftText(saved.toLine3, base.toLine3),
     toLine4: clipDraftText(saved.toLine4, base.toLine4),
+    refNo: clipDraftText(saved.refNo, base.refNo),
     date: clipDraftText(saved.date, base.date),
     action: saved.action === "withdrawn" ? "withdrawn" : "posted",
     direction: saved.direction === "from" ? "from" : "at",
@@ -165,6 +167,7 @@ export function defaultMovementOrderDraft(person: MovementOrderPerson): Movement
     toLine2: "",
     toLine3: "",
     toLine4: "",
+    refNo: "",
     date: today,
     action: "posted",
     direction: "at",

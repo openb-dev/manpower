@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { isNkCompany } from "@/lib/nkLogo";
 import type { MovementOrderCompany, MovementOrderDraft, MovementOrderPerson } from "@/lib/movementOrder";
 
 function LineInput({
@@ -43,20 +44,48 @@ export default function MovementOrderForm({
   const nomineeLine = person.nomineeRelation
     ? `${person.nominee} (${person.nomineeRelation})`
     : person.nominee;
+  const letterhead = isNkCompany(company.slug);
 
   return (
-    <div className="movement-order-sheet mx-auto w-[794px] bg-white p-5 text-slate-900 shadow-sm">
+    <div className="movement-order-sheet mx-auto w-[794px] bg-white p-4 text-slate-900 shadow-sm">
+      {letterhead ? (
+        <div className="relative mb-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/nk-letterhead-header.jpg"
+            alt="M/s. N.K. Enterprise"
+            data-print-keep="true"
+            className="block w-full"
+          />
+          <input
+            value={draft.refNo}
+            onChange={(e) => patch({ refNo: e.target.value })}
+            aria-label="Ref. No."
+            className="absolute left-[13.2%] top-[91.2%] h-[8%] w-[14.6%] border-0 bg-white px-0.5 text-[11px] font-semibold leading-none text-slate-900 outline-none"
+          />
+          <input
+            value={draft.date}
+            onChange={(e) => patch({ date: e.target.value })}
+            aria-label="Date"
+            className="absolute left-[77.4%] top-[91.2%] h-[8%] w-[16.8%] border-0 bg-white px-0.5 text-[11px] font-semibold leading-none text-slate-900 outline-none"
+          />
+        </div>
+      ) : null}
       <div className="border-[3px] border-slate-800 p-1">
         <div className="border border-slate-800 px-5 py-4">
-          <h1 className="text-center text-[28px] font-black tracking-tight">{company.name}</h1>
-          {company.address ? <p className="mt-1 text-center text-[11px] leading-snug">{company.address}</p> : null}
-          <p className="text-center text-[11px] leading-snug">
-            {company.website ? <>Website : {company.website}, </> : null}
-            {company.email ? <>Email : {company.email} </> : null}
-            {company.phones ? <>Mobile : {company.phones}</> : null}
-          </p>
+          {letterhead ? null : (
+            <>
+              <h1 className="text-center text-[28px] font-black tracking-tight">{company.name}</h1>
+              {company.address ? <p className="mt-1 text-center text-[11px] leading-snug">{company.address}</p> : null}
+              <p className="text-center text-[11px] leading-snug">
+                {company.website ? <>Website : {company.website}, </> : null}
+                {company.email ? <>Email : {company.email} </> : null}
+                {company.phones ? <>Mobile : {company.phones}</> : null}
+              </p>
+            </>
+          )}
 
-          <div className="mt-3 flex justify-center">
+          <div className={`${letterhead ? "" : "mt-3"} flex justify-center`}>
             <div className="border border-slate-800 px-4 py-0.5 text-sm font-black tracking-wide">MOVEMENT ORDER</div>
           </div>
 
@@ -71,10 +100,12 @@ export default function MovementOrderForm({
               <LineInput value={draft.toLine4} onChange={(toLine4) => patch({ toLine4 })} className="w-full" />
             </div>
             <div className="space-y-2">
-              <div className="flex items-end gap-2 text-[13px]">
-                <span className="font-semibold">Date</span>
-                <LineInput value={draft.date} onChange={(date) => patch({ date })} className="flex-1" />
-              </div>
+              {letterhead ? null : (
+                <div className="flex items-end gap-2 text-[13px]">
+                  <span className="font-semibold">Date</span>
+                  <LineInput value={draft.date} onChange={(date) => patch({ date })} className="flex-1" />
+                </div>
+              )}
               <div className="ml-auto flex h-[118px] w-[108px] items-center justify-center overflow-hidden border border-slate-800 bg-slate-50">
                 {person.photo ? (
                   <img src={person.photo} alt={person.name} className="h-full w-full object-cover" />
@@ -160,6 +191,15 @@ export default function MovementOrderForm({
           </div>
         </div>
       </div>
+      {letterhead ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="/nk-letterhead-footer.jpg"
+          alt="N.K. Enterprise address"
+          data-print-keep="true"
+          className="mt-2 block w-full"
+        />
+      ) : null}
     </div>
   );
 }

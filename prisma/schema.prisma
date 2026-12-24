@@ -115,6 +115,7 @@ model Company {
   labourPaymentLines   LabourPaymentLine[]
   movementOrders     MovementOrder[]
   payslips           Payslip[]
+  experienceCertificates ExperienceCertificate[]
 
   @@map("companies")
 }
@@ -433,6 +434,7 @@ model Employee {
   loginUsers        User[]
   movementOrder     MovementOrder?
   payslips          Payslip[]
+  experienceCertificate ExperienceCertificate?
 
   @@index([companyId, status])
   @@index([companyId, kind])
@@ -932,6 +934,22 @@ model MovementOrder {
 
   @@index([companyId])
   @@map("movement_orders")
+}
+
+/// Saved experience certificate for one employee who has left.
+model ExperienceCertificate {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  employeeId String   @unique @map("employee_id")
+  draft      Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("experience_certificates")
 }
 
 /// Saved payslip for one employee and month.

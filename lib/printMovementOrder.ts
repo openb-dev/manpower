@@ -34,6 +34,7 @@ function buildPaperCopy(sheet: HTMLElement) {
 
   // html2canvas ignores object-fit, which stretches the photo.
   copy.querySelectorAll("img").forEach((img) => {
+    if (img.dataset.printKeep) return;
     const photo = document.createElement("div");
     photo.style.width = "100%";
     photo.style.height = "100%";

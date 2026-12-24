@@ -68,7 +68,7 @@ export default async function AdminLayout({
           }}
         />
 
-        <main className="relative z-0 flex-1 min-w-0 min-h-0 overflow-y-auto p-3 sm:p-6 md:p-8 print:overflow-visible print:p-0">
+        <main className="relative z-20 flex-1 min-w-0 min-h-0 overflow-y-auto p-3 sm:p-6 md:p-8 print:overflow-visible print:p-0">
           <BackButton companySlug={company.slug} />
           {children}
         </main>

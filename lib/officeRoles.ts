@@ -24,7 +24,8 @@ export type OfficeModule =
   | "accounts"
   | "procurement"
   | "finance"
-  | "reports";
+  | "reports"
+  | "office-admin";
 
 const ALL_MODULES: OfficeModule[] = [
   "dashboard",
@@ -39,6 +40,7 @@ const ALL_MODULES: OfficeModule[] = [
   "procurement",
   "finance",
   "reports",
+  "office-admin",
 ];
 
 export function officeRoleLabel(role: string) {
@@ -99,6 +101,7 @@ export function modulesForRole(role: string): OfficeModule[] {
         "emd-register",
         "clients",
         "reports",
+        "office-admin",
       ];
     case Role.SUPERVISOR:
       return ["dashboard", "employees", "sub-contracts", "attendance", "work-list", "emd-register", "clients"];

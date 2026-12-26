@@ -26,6 +26,7 @@ import {
   LogOut,
   Building2,
   IndianRupee,
+  NotebookPen,
 } from "lucide-react";
 import NkLogo from "@/components/NkLogo";
 import { isNkCompany } from "@/lib/nkLogo";
@@ -78,6 +79,12 @@ export default function Sidebar({ company, user }: SidebarProps) {
       module: "sub-contracts" as OfficeModule,
     },
     { href: `/${slug}/attendance`, label: "Attendance", icon: CalendarCheck, module: "attendance" as OfficeModule },
+  ].filter((link) => canAccessModule(user.role, link.module));
+
+  const officeLinks = [
+    { href: `/${slug}/office-management/employees`, label: "Employee Details", icon: Users, module: "office-admin" as OfficeModule },
+    { href: `/${slug}/office-management/attendance`, label: "Attendance", icon: CalendarCheck, module: "office-admin" as OfficeModule },
+    { href: `/${slug}/office-management/dsr`, label: "DSR", icon: NotebookPen, module: "office-admin" as OfficeModule },
   ].filter((link) => canAccessModule(user.role, link.module));
 
   const businessLinks = [
@@ -192,6 +199,18 @@ export default function Sidebar({ company, user }: SidebarProps) {
                 </span>
               </div>
               <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{hrmLinks.map(navLink)}</div>
+            </div>
+          ) : null}
+
+          {officeLinks.length ? (
+            <div>
+              <div className="flex items-center justify-between px-2 pb-1.5 text-[10px] uppercase font-extrabold tracking-wider text-slate-400">
+                <span className="flex items-center gap-1.5 text-blue-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                  OFFICE MANAGEMENT
+                </span>
+              </div>
+              <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{officeLinks.map(navLink)}</div>
             </div>
           ) : null}
 

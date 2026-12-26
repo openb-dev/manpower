@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import HrmHeader from "@/components/admin/HrmHeader";
+import OfficeAdminHeader from "@/components/admin/OfficeAdminHeader";
 import {
   fillAttendanceMonth,
   loadAttendanceBook,
@@ -80,7 +81,9 @@ type MarkStatus = (typeof CYCLE)[number];
 
 export default function AttendancePage() {
   const params = useParams();
+  const pathname = usePathname();
   const companySlug = params?.companySlug as string;
+  const officeAttendance = pathname?.includes("/office-management/attendance");
   const [monthKey, setMonthKey] = useState(currentMonthKey);
   const [view, setView] = useState<"MUSTER" | "WAGES">("MUSTER");
   const [search, setSearch] = useState("");
@@ -201,7 +204,11 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 min-w-0">
-      <HrmHeader companySlug={companySlug} activeTab="attendance" />
+      {officeAttendance ? (
+        <OfficeAdminHeader companySlug={companySlug} activeTab="attendance" />
+      ) : (
+        <HrmHeader companySlug={companySlug} activeTab="attendance" />
+      )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">

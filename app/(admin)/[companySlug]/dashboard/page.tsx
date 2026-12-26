@@ -24,6 +24,7 @@ import {
   ArrowRight,
   IndianRupee,
   Award,
+  NotebookPen,
 } from "lucide-react";
 import { loadDashboard } from "../actions";
 import { statusLabel } from "@/components/admin/SimpleGuide";
@@ -98,6 +99,11 @@ export default function DashboardPage() {
     },
     { href: `/${companySlug}/attendance`, label: "Attendance", note: "Daily muster and wages", icon: CalendarCheck },
   ];
+  const officeManagementLinks = [
+    { href: `/${companySlug}/office-management/employees`, label: "Employee Details", note: "Office employee register", icon: Users },
+    { href: `/${companySlug}/office-management/attendance`, label: "Attendance", note: "Daily attendance of employees", icon: CalendarCheck },
+    { href: `/${companySlug}/office-management/dsr`, label: "DSR", note: "Employee daily task form", icon: NotebookPen },
+  ];
   const officeLinks = [
     { href: `/${companySlug}/emd-register`, label: "EMD Register", note: "Pre-contract earnest money — issue, maturity, release", icon: Landmark },
     { href: `/${companySlug}/work-list`, label: "Work Index", note: "Manpower / Construction / Supply → register, progress, expenditure", icon: ListTree },
@@ -147,14 +153,23 @@ export default function DashboardPage() {
             </section>
 
             <section className="bg-white border border-slate-200 rounded-xl p-4">
-              <h2 className="text-sm font-bold text-slate-900 mb-3">Office work</h2>
+              <h2 className="text-sm font-bold text-slate-900 mb-3">Office Management</h2>
               <div className="space-y-2">
-                {officeLinks.map((link) => (
+                {officeManagementLinks.map((link) => (
                   <DashLink key={link.href} {...link} />
                 ))}
               </div>
             </section>
           </div>
+
+          <section className="bg-white border border-slate-200 rounded-xl p-4">
+            <h2 className="text-sm font-bold text-slate-900 mb-3">Office work</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+              {officeLinks.map((link) => (
+                <DashLink key={link.href} {...link} />
+              ))}
+            </div>
+          </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">

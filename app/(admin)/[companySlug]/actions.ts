@@ -1197,6 +1197,43 @@ export async function saveExperienceCertificate(companySlug: string, employeeId:
   return { success: true };
 }
 
+const OFFICE_EMPLOYEE_SELECT = {
+  id: true,
+  employeeCode: true,
+  fullName: true,
+  mobile: true,
+  status: true,
+  joiningDate: true,
+  jobRole: { select: { name: true } },
+  roleCategory: { select: { name: true } },
+  site: { select: { name: true } },
+} as const;
+
+/** Working employee register used by Office Management. */
+export async function loadOfficeEmployeeBook(companySlug: string, search?: string) {
+  const { company } = await requireCompany(companySlug);
+  const q = search?.trim();
+  const rows = await prisma.employee.findMany({
+    where: {
+      companyId: company.id,
+      deletedAt: null,
+      ...(q
+        ? {
+            OR: [
+              { fullName: { contains: q, mode: "insensitive" as const } },
+              { employeeCode: { contains: q, mode: "insensitive" as const } },
+              { mobile: { contains: q } },
+            ],
+          }
+        : {}),
+    },
+    select: OFFICE_EMPLOYEE_SELECT,
+    orderBy: { employeeCode: "asc" },
+    take: 500,
+  });
+  return toClientJson({ rows });
+}
+
 export async function createClientInvoice(companySlug: string, body: any) {
   const { company } = await requireCompany(companySlug);
   const { createWageInvoice } = await import("@/modules/invoices/services");

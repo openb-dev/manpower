@@ -44,7 +44,7 @@ export default function ExperienceCertificatePage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Experience Certificate</h1>
-          <p className="text-sm text-slate-500">For employees who have left or been terminated.</p>
+          <p className="text-sm text-slate-500">Experience letter for every employee.</p>
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -66,11 +66,11 @@ export default function ExperienceCertificatePage() {
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200">
         {loading ? (
-          <div className="p-8 text-center text-slate-500 font-medium">Loading employees who have left...</div>
+          <div className="p-8 text-center text-slate-500 font-medium">Loading employees...</div>
         ) : error ? (
           <div className="p-8 text-center text-red-700">{error}</div>
         ) : rows.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">No left or terminated employees found.</div>
+          <div className="p-8 text-center text-slate-500">No employees found.</div>
         ) : (
           <div className="rounded-xl overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">

@@ -80,7 +80,7 @@ export default function ExperienceCertificateModal({
           <div>
             <h2 className="text-lg font-bold text-slate-900">Experience certificate</h2>
             <p className="text-xs text-slate-500">
-              {person ? `${person.employeeCode} · ${person.fullName}` : "For an employee who has left."}
+              {person ? `${person.employeeCode} · ${person.fullName}` : "Experience letter for this employee."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

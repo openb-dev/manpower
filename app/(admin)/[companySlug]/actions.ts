@@ -1116,18 +1116,13 @@ export async function loadReportPerson(
   });
 }
 
-const LEFT_EMPLOYEE = {
-  OR: [{ status: "TERMINATED" as const }, { status: "INACTIVE" as const }, { deletedAt: { not: null } }],
-};
-
-/** Employees who have left or been terminated. These records are hidden from the working employee lists. */
+/** Every employee of the company, including those who have left. */
 export async function loadExperienceCertificateBook(companySlug: string, search?: string) {
   const { company } = await requireCompany(companySlug);
   const q = search?.trim();
   const rows = await prisma.employee.findMany({
     where: {
       companyId: company.id,
-      ...LEFT_EMPLOYEE,
       ...(q
         ? {
             AND: [
@@ -1153,16 +1148,16 @@ export async function loadExperienceCertificateBook(companySlug: string, search?
       roleCategory: { select: { name: true } },
       site: { select: { name: true } },
     },
-    orderBy: [{ deletedAt: "desc" }, { fullName: "asc" }],
+    orderBy: [{ employeeCode: "asc" }],
     take: 500,
   });
   return toClientJson({ rows });
 }
 
-async function requireLeftEmployee(companySlug: string, employeeId: string) {
+async function requireCertificateEmployee(companySlug: string, employeeId: string) {
   const { company } = await requireCompany(companySlug);
   const employee = await prisma.employee.findFirst({
-    where: { id: employeeId, companyId: company.id, ...LEFT_EMPLOYEE },
+    where: { id: employeeId, companyId: company.id },
     include: {
       jobRole: { select: { name: true } },
       roleCategory: { select: { name: true } },
@@ -1178,12 +1173,12 @@ async function requireLeftEmployee(companySlug: string, employeeId: string) {
       },
     },
   });
-  if (!employee) throw new Error("This employee has not left or been terminated.");
+  if (!employee) throw new Error("Employee not found in this company.");
   return { companyId: company.id, employee };
 }
 
 export async function loadExperienceCertificate(companySlug: string, employeeId: string) {
-  const { companyId, employee } = await requireLeftEmployee(companySlug, employeeId);
+  const { companyId, employee } = await requireCertificateEmployee(companySlug, employeeId);
   const saved = await prisma.experienceCertificate.findFirst({
     where: { companyId, employeeId: employee.id },
     select: { draft: true },
@@ -1192,7 +1187,7 @@ export async function loadExperienceCertificate(companySlug: string, employeeId:
 }
 
 export async function saveExperienceCertificate(companySlug: string, employeeId: string, draft: unknown) {
-  const { companyId, employee } = await requireLeftEmployee(companySlug, employeeId);
+  const { companyId, employee } = await requireCertificateEmployee(companySlug, employeeId);
   const clean = sanitizeExperienceCertificateDraft(draft, defaultExperienceCertificateDraft(employee));
   await prisma.experienceCertificate.upsert({
     where: { employeeId: employee.id },

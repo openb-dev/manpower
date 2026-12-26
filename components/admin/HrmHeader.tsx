@@ -65,7 +65,7 @@ export default function HrmHeader({ companySlug, activeTab }: HrmHeaderProps) {
       label: "Experience Certificate",
       icon: Award,
       href: `/${companySlug}/experience-certificates`,
-      desc: "Certificate for employees who have left or been terminated.",
+      desc: "Experience letter for every employee.",
     },
     {
       id: "sub-contracts",

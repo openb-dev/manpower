@@ -97,7 +97,7 @@ export function defaultExperienceCertificateDraft(person: any): ExperienceCertif
     parentName: parent ? (/^(mr|mrs|ms)\.?\s/i.test(parent) ? parent : `Mr. ${parent}`) : "",
     address: addressOf(person),
     fromDate: certificateDate(person?.joiningDate),
-    toDate: certificateDate(person?.deletedAt || person?.leftOn),
+    toDate: certificateDate(person?.deletedAt || person?.leftOn || new Date()),
     designation: designationOf(person),
     site: text(person?.site?.name),
     pronoun: words.pronoun,

@@ -87,7 +87,7 @@ export default function DashboardPage() {
     {
       href: `/${companySlug}/experience-certificates`,
       label: "Experience Certificate",
-      note: "For employees who have left or been terminated",
+      note: "Experience letter for every employee",
       icon: Award,
     },
     {

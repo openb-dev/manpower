@@ -8,6 +8,7 @@ import { loadEmployeeBook, loadReportPerson } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
 import IdCardPreviewModal from "@/components/admin/IdCardPreviewModal";
+import ChangeCategoryForm from "@/components/employees/ChangeCategoryForm";
 import { printPaperFormPdf } from "@/lib/downloadPaperFormPdf";
 import { defaultValidUpto, toIdCardPerson, type IdCardPerson } from "@/lib/idCard";
 import { formatDateDmy } from "@/lib/applicantFormFields";
@@ -32,6 +33,8 @@ export default function EmployeeBookPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
+  const [canChangeCategory, setCanChangeCategory] = useState(false);
+  const [changingCategory, setChangingCategory] = useState(false);
   const [listError, setListError] = useState("");
   const [printingForm, setPrintingForm] = useState(false);
   const [idCardPeople, setIdCardPeople] = useState<IdCardPerson[] | null>(null);
@@ -47,6 +50,7 @@ export default function EmployeeBookPage() {
       .then((data) => {
         setEmployees(data.items || []);
         setTotal(data.total || 0);
+        setCanChangeCategory(Boolean(data.canChangeCategory));
         setListError("");
       })
       .catch((e: any) => {
@@ -88,6 +92,7 @@ export default function EmployeeBookPage() {
   }
 
   async function openEmployee(emp: any) {
+    setChangingCategory(false);
     setSelectedEmployee(emp);
     try {
       const detail = await loadReportPerson(companySlug, "employee", emp.id);
@@ -343,11 +348,32 @@ export default function EmployeeBookPage() {
                       ? ` · ${wageBasisLabel(selectedEmployee.wageBasis)}`
                       : ""}
                   </span>
+                  {canChangeCategory && !changingCategory ? (
+                    <button
+                      type="button"
+                      onClick={() => setChangingCategory(true)}
+                      className="ml-2 text-xs font-bold text-blue-600 hover:underline"
+                    >
+                      Change category
+                    </button>
+                  ) : null}
                 </div>
                 <div>
                   <span className="text-xs text-slate-400 block">Mobile</span>
                   <span className="font-semibold text-slate-800">{selectedEmployee.mobile}</span>
                 </div>
+                {changingCategory ? (
+                  <ChangeCategoryForm
+                    key={selectedEmployee.id}
+                    companySlug={companySlug}
+                    employee={selectedEmployee}
+                    onCancel={() => setChangingCategory(false)}
+                    onSaved={() => {
+                      loadEmployees();
+                      void openEmployee(selectedEmployee);
+                    }}
+                  />
+                ) : null}
                 <div>
                   <span className="text-xs text-slate-400 block">Aadhaar</span>
                   <span className="font-semibold text-slate-800">{selectedEmployee.aadhaarDisplay}</span>

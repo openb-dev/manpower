@@ -39,7 +39,7 @@ export default function OfficeEmployeeDetailsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Employee Details</h1>
-          <p className="text-sm text-slate-500">Employees on the office register.</p>
+          <p className="text-sm text-slate-500">People made employees with the category Office Employee.</p>
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -65,7 +65,7 @@ export default function OfficeEmployeeDetailsPage() {
         ) : error ? (
           <div className="p-8 text-center text-red-700">{error}</div>
         ) : rows.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">No employees found.</div>
+          <div className="p-8 text-center text-slate-500">No office employees found. Choose Office Employee in Make employee, or change the category of someone on the Employees page.</div>
         ) : (
           <div className="rounded-xl overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">

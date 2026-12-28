@@ -3,7 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { Role } from "@prisma/client";
 import { addApplicantRemark, listApplicants, saveOfficeApplicantId, softDeleteApplicant, updateApplicantStatus } from "@/modules/applicants/services";
-import { approveApplicantAndCreateEmployee, assignEmployeeSite, listEmployees, softDeleteEmployee } from "@/modules/employees/services";
+import { approveApplicantAndCreateEmployee, assignEmployeeSite, changeEmployeeCategory, listEmployees, softDeleteEmployee } from "@/modules/employees/services";
+import { canAccessModule } from "@/lib/officeRoles";
 import { bulkMarkAttendance, getMonthlyAttendanceSummary, lockMonthAttendance } from "@/modules/attendance/services";
 import { publicCatchMessage } from "@/lib/publicErrors";
 import { parseDateValue } from "@/lib/applicantFormFields";
@@ -243,6 +244,23 @@ export async function POST(
         companyId: company.id,
         userId: user.id,
         applicantId: body.applicantId,
+      });
+      return NextResponse.json(data);
+    }
+
+    if (body.action === "CHANGE_EMPLOYEE_CATEGORY") {
+      if (!canAccessModule(user.role, "applicants")) {
+        throw new Error("Forbidden: You do not have access to change the employee category.");
+      }
+      const data = await changeEmployeeCategory({
+        companyId: company.id,
+        userId: user.id,
+        employeeId: body.employeeId,
+        employmentCategory: body.employmentCategory,
+        subContractId: body.subContractId,
+        wageBasis: body.wageBasis,
+        basicRate: Number(body.basicRate),
+        divisorDays: Number(body.divisorDays),
       });
       return NextResponse.json(data);
     }

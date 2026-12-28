@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { aadhaarDisplayOf, ensurePeople } from "@/lib/personIdentity";
 import { ApplicantStatus, AttendanceStatus, EmployeeKind, EmploymentCategory, Role } from "@prisma/client";
 import { isEmploymentCategory } from "@/lib/employmentCategory";
+import { canAccessModule } from "@/lib/officeRoles";
 import { dayUnitsForAttendance } from "@/lib/attendanceMarks";
 import { isMonthKey, sanitizePayslipDraft } from "@/lib/payslip";
 import {
@@ -133,7 +134,7 @@ export async function loadEmployeeBook(
   companySlug: string,
   opts: { search?: string; kind?: string; employmentCategory?: string } = {},
 ) {
-  const { company } = await requireCompany(companySlug);
+  const { user, company } = await requireCompany(companySlug);
   const kind: EmployeeKind | undefined =
     opts.kind === "EMPLOYEE" || opts.kind === "OLD_EMPLOYEE" ? opts.kind : undefined;
   const employmentCategory: EmploymentCategory | undefined = isEmploymentCategory(opts.employmentCategory)
@@ -147,7 +148,8 @@ export async function loadEmployeeBook(
     limit: 500,
   });
   const sites = await loadDutySites(company.id);
-  return toClientJson({ ...data, sites });
+  // Same roles that can make someone an employee may change their category.
+  return toClientJson({ ...data, sites, canChangeCategory: canAccessModule(user.role, "applicants") });
 }
 
 export async function loadIdCardBook(companySlug: string, search?: string) {
@@ -381,12 +383,17 @@ export async function loadFinanceBook(companySlug: string) {
   });
 }
 
-export async function loadAttendanceBook(companySlug: string, monthKey: string) {
+export async function loadAttendanceBook(
+  companySlug: string,
+  monthKey: string,
+  opts: { officeOnly?: boolean } = {},
+) {
   const { company } = await requireCompany(companySlug);
   const [data, sites] = await Promise.all([
     getMonthlyAttendanceSummary({
       companyId: company.id,
       monthKey,
+      employmentCategory: opts.officeOnly ? EmploymentCategory.OFFICE_EMPLOYEE : undefined,
     }),
     loadDutySites(company.id),
   ]);
@@ -421,13 +428,19 @@ export async function saveAttendanceDay(
   });
 }
 
-export async function fillAttendanceMonth(companySlug: string, monthKey: string, throughDay?: number) {
+export async function fillAttendanceMonth(
+  companySlug: string,
+  monthKey: string,
+  throughDay?: number,
+  opts: { officeOnly?: boolean } = {},
+) {
   const { user, company } = await requireCompany(companySlug);
   return fillWorkingDays({
     companyId: company.id,
     markedBy: user.name || user.email || user.id,
     monthKey,
     throughDay,
+    employmentCategory: opts.officeOnly ? EmploymentCategory.OFFICE_EMPLOYEE : undefined,
   });
 }
 
@@ -1210,7 +1223,7 @@ const OFFICE_EMPLOYEE_SELECT = {
   site: { select: { name: true } },
 } as const;
 
-/** Working employee register used by Office Management. */
+/** Office Management register: only people made employees as "Office Employee". */
 export async function loadOfficeEmployeeBook(companySlug: string, search?: string) {
   const { company } = await requireCompany(companySlug);
   const q = search?.trim();
@@ -1218,6 +1231,7 @@ export async function loadOfficeEmployeeBook(companySlug: string, search?: strin
     where: {
       companyId: company.id,
       deletedAt: null,
+      employmentCategory: "OFFICE_EMPLOYEE",
       ...(q
         ? {
             OR: [

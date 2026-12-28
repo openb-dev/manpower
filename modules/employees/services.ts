@@ -455,6 +455,101 @@ export async function assignEmployeeSite({
   return { success: true, siteId, siteName: site.name };
 }
 
+/**
+ * Move an existing employee to another category. Pay is kept as it is, unless the change
+ * switches between daily and monthly pay; then a new amount is required.
+ */
+export async function changeEmployeeCategory({
+  companyId,
+  userId,
+  employeeId,
+  employmentCategory,
+  subContractId,
+  wageBasis,
+  basicRate,
+  divisorDays,
+}: {
+  companyId: string;
+  userId: string;
+  employeeId: string;
+  employmentCategory?: string;
+  subContractId?: string | null;
+  wageBasis?: string;
+  basicRate?: number;
+  divisorDays?: number;
+}) {
+  const employee = await prisma.employee.findFirst({
+    where: { id: String(employeeId || ""), companyId, deletedAt: null },
+  });
+  if (!employee) throw new Error("Employee not found in this company.");
+  if (!isEmploymentCategory(employmentCategory)) throw new Error(CHOOSE_CATEGORY_MESSAGE);
+
+  let nextSubContractId: string | null = null;
+  let nextWageBasis: WageBasis = WageBasis.MONTHLY;
+  if (employmentCategory === EmploymentCategory.SUB_CONTRACTUAL) {
+    const partyId = String(subContractId || "").trim();
+    if (!partyId) throw new Error("Select a contractor (party name) for sub-contractual employees.");
+    const party = await prisma.subContract.findFirst({
+      where: { id: partyId, companyId, deletedAt: null },
+      select: { id: true, active: true },
+    });
+    if (!party || (!party.active && party.id !== employee.subContractId)) {
+      throw new Error("Selected contractor was not found.");
+    }
+    if (!isWageBasis(wageBasis)) {
+      throw new Error("Select Daily wage employee or Monthly salary employee.");
+    }
+    nextSubContractId = party.id;
+    nextWageBasis = wageBasis;
+  }
+
+  let nextRate = employee.basicRate;
+  let nextDivisor = employee.divisorDays;
+  if (nextWageBasis !== employee.wageBasis) {
+    const amount = Number(basicRate);
+    const daily = nextWageBasis === WageBasis.DAILY;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error(daily ? "Daily wage amount is required." : "Monthly salary amount is required.");
+    }
+    const days = Number(divisorDays);
+    if (!daily && (!Number.isInteger(days) || days < 1 || days > 31)) {
+      throw new Error("Divisor days must be between 1 and 31.");
+    }
+    nextRate = new Prisma.Decimal(amount);
+    nextDivisor = daily ? 1 : days;
+  }
+
+  const newValue = {
+    employmentCategory,
+    subContractId: nextSubContractId,
+    wageBasis: nextWageBasis,
+    basicRate: nextRate,
+    divisorDays: nextDivisor,
+  };
+  await prisma.$transaction([
+    prisma.employee.update({ where: { id: employee.id }, data: newValue }),
+    prisma.auditLog.create({
+      data: {
+        companyId,
+        userId,
+        entityType: "EMPLOYEE",
+        entityId: employee.id,
+        action: "CHANGE_CATEGORY",
+        oldValue: {
+          employmentCategory: employee.employmentCategory,
+          subContractId: employee.subContractId,
+          wageBasis: employee.wageBasis,
+          basicRate: employee.basicRate == null ? null : Number(employee.basicRate),
+          divisorDays: employee.divisorDays,
+        },
+        newValue: { ...newValue, basicRate: nextRate == null ? null : Number(nextRate) },
+      },
+    }),
+  ]);
+
+  return { success: true };
+}
+
 export async function softDeleteEmployee({
   companyId,
   userId,

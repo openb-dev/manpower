@@ -1,5 +1,5 @@
 import { prisma, getTenantPrisma } from "../../lib/db/index.ts";
-import { AttendanceStatus, Prisma, ShiftType } from "@prisma/client";
+import { AttendanceStatus, EmploymentCategory, Prisma, ShiftType } from "@prisma/client";
 import {
   dayUnitsForAttendance,
   markToStatusAndUnits,
@@ -77,10 +77,12 @@ export async function getMonthlyAttendanceSummary({
   companyId,
   monthKey, // "YYYY-MM"
   siteId,
+  employmentCategory,
 }: {
   companyId: string;
   monthKey: string;
   siteId?: string;
+  employmentCategory?: EmploymentCategory;
 }) {
   const tenantDb = getTenantPrisma(companyId);
 
@@ -92,6 +94,7 @@ export async function getMonthlyAttendanceSummary({
     deletedAt: null,
   };
   if (siteId) where.siteId = siteId;
+  if (employmentCategory) where.employmentCategory = employmentCategory;
 
   const employees = await tenantDb.employee.findMany({
     where,
@@ -276,11 +279,14 @@ export async function fillWorkingDays({
   markedBy,
   monthKey,
   throughDay,
+  employmentCategory,
 }: {
   companyId: string;
   markedBy: string;
   monthKey: string;
   throughDay?: number;
+  /** When set, only employees of this category are filled. */
+  employmentCategory?: EmploymentCategory;
 }) {
   const locked = await prisma.monthLock.findUnique({
     where: { companyId_monthKey: { companyId, monthKey } },
@@ -291,7 +297,12 @@ export async function fillWorkingDays({
   const lastDay = new Date(year, month, 0).getDate();
   const endDay = Math.min(throughDay || lastDay, lastDay);
   const employees = await prisma.employee.findMany({
-    where: { companyId, deletedAt: null, siteId: { not: null } },
+    where: {
+      companyId,
+      deletedAt: null,
+      siteId: { not: null },
+      ...(employmentCategory ? { employmentCategory } : {}),
+    },
     select: { id: true, siteId: true },
   });
 

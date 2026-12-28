@@ -6,6 +6,7 @@ import {
   emdMaturityFdNo,
   emdReleaseDdNo,
   emdReleaseFdNo,
+  emdTotals,
 } from "@/lib/downloadEmdRegisterExcel";
 import {
   pgIssueBgNo,
@@ -14,6 +15,7 @@ import {
   pgMaturityFdNo,
   pgReleaseBgNo,
   pgReleaseFdNo,
+  pgTotals,
 } from "@/lib/downloadPgRegisterExcel";
 import {
   emptyWorkPayment,
@@ -57,6 +59,7 @@ function drawGrid(
     colWidths,
     headerRows,
     bodyRows,
+    totalRows = [],
   }: {
     title: string;
     pageW: number;
@@ -64,6 +67,7 @@ function drawGrid(
     colWidths: number[];
     headerRows: string[][];
     bodyRows: string[][];
+    totalRows?: string[][];
   },
 ) {
   const margin = 6;
@@ -99,6 +103,7 @@ function drawGrid(
 
   headerRows.forEach((row) => drawRow(row, headerH, true, 5));
   bodyRows.forEach((row) => drawRow(row, rowH, false, 5));
+  totalRows.forEach((row) => drawRow(row, rowH, true, 5));
 }
 
 export async function downloadWorkRegisterPdf({
@@ -222,6 +227,14 @@ export async function downloadWorkRegisterPdf({
   saveBlob(pdf.output("blob"), `Work Register ${companyName}.pdf`);
 }
 
+/** EMD and P.G. share 24 columns; the difference sits under Release Amount, the 21st. */
+function differenceCells(difference: number) {
+  const cells: string[] = Array(24).fill("");
+  cells[19] = "Difference (Issue - Release)";
+  cells[20] = String(money(difference));
+  return cells;
+}
+
 export async function downloadEmdRegisterPdf({
   companyName,
   rows,
@@ -259,6 +272,7 @@ export async function downloadEmdRegisterPdf({
     text(row.applicantAgency || row.applicantAccount),
     text(row.emdRemark || row.remarks || row.emdStatus),
   ]);
+  const totals = emdTotals(rows);
   drawGrid(pdf, {
     title: `EMD Register ( ${companyName} )`,
     pageW,
@@ -293,6 +307,16 @@ export async function downloadEmdRegisterPdf({
       ],
     ],
     bodyRows: body,
+    totalRows: [
+      [
+        "", "", "", "", "", "", "", "",
+        "", "", "EMD Issue Total", String(money(totals.issue)), "",
+        "", "", "EMD Maturity Total", String(money(totals.maturity)),
+        "", "", "EMD Release Total", String(money(totals.release)),
+        "", "", "",
+      ],
+      differenceCells(totals.difference),
+    ],
   });
   saveBlob(pdf.output("blob"), `EMD register ${companyName}.pdf`);
 }
@@ -334,6 +358,7 @@ export async function downloadPgRegisterPdf({
     text(row.applicantAgency),
     text(row.pgRemark || row.remarks || row.pgStatus),
   ]);
+  const totals = pgTotals(rows);
   drawGrid(pdf, {
     title: `Performance Guarantee(P.G.) Register ( ${companyName} )`,
     pageW,
@@ -368,6 +393,16 @@ export async function downloadPgRegisterPdf({
       ],
     ],
     bodyRows: body,
+    totalRows: [
+      [
+        "", "", "", "", "", "", "", "",
+        "", "", "P.G. Issue Total", String(money(totals.issue)), "",
+        "", "", "P.G. Maturity Total", String(money(totals.maturity)),
+        "", "", "P.G. Release Total", String(money(totals.release)),
+        "", "", "",
+      ],
+      differenceCells(totals.difference),
+    ],
   });
   saveBlob(pdf.output("blob"), `PG register ${companyName}.pdf`);
 }

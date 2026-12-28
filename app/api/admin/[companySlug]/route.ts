@@ -5,6 +5,7 @@ import { Role } from "@prisma/client";
 import { addApplicantRemark, listApplicants, saveOfficeApplicantId, softDeleteApplicant, updateApplicantStatus } from "@/modules/applicants/services";
 import { approveApplicantAndCreateEmployee, assignEmployeeSite, changeEmployeeCategory, listEmployees, softDeleteEmployee } from "@/modules/employees/services";
 import { canAccessModule } from "@/lib/officeRoles";
+import { hasWorkActivity, TENDER_STAGE } from "@/lib/workReceived";
 import { bulkMarkAttendance, getMonthlyAttendanceSummary, lockMonthAttendance } from "@/modules/attendance/services";
 import { publicCatchMessage } from "@/lib/publicErrors";
 import { parseDateValue } from "@/lib/applicantFormFields";
@@ -508,6 +509,31 @@ export async function POST(
         },
       });
       return NextResponse.json(contract);
+    }
+
+    if (body.action === "SET_WORK_RECEIVED") {
+      const work = await prisma.contract.findFirst({
+        where: { id: String(body.id || ""), companyId: company.id, deletedAt: null },
+        select: {
+          id: true,
+          workStatus: true,
+          pgAmount: true,
+          workPayments: true,
+          _count: {
+            select: { invoices: { where: { deletedAt: null } }, purchases: { where: { deletedAt: null } } },
+          },
+        },
+      });
+      if (!work) throw new Error("This EMD entry was not found.");
+      const received = body.received === true;
+      if (!received && hasWorkActivity(work)) {
+        throw new Error("This work already has a P.G., bills, purchases or payments, so it stays in the Work Register.");
+      }
+      let workStatus = work.workStatus;
+      if (!received) workStatus = TENDER_STAGE;
+      else if (workStatus === TENDER_STAGE) workStatus = "IN_PROGRESS";
+      await prisma.contract.update({ where: { id: work.id }, data: { workStatus } });
+      return NextResponse.json({ workStatus });
     }
 
     if (body.action === "DELETE_CONTRACT") {

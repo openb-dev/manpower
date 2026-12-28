@@ -15,10 +15,12 @@ import {
   emdMaturityFdNo as emdMatFdOf,
   emdReleaseDdNo as emdRelDdOf,
   emdReleaseFdNo as emdRelFdOf,
+  emdTotals,
 } from "@/lib/downloadEmdRegisterExcel";
 import { downloadEmdRegisterPdf } from "@/lib/downloadRegisterPdf";
 import { workKindLabel } from "@/lib/workList";
 import { currentFinancialYear } from "@/lib/financialYear";
+import { isWorkReceived } from "@/lib/workReceived";
 
 const FIELD =
   "w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white";
@@ -150,6 +152,7 @@ export default function EmdRegisterPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [receivingId, setReceivingId] = useState("");
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
   const [form, setForm] = useState<EmdForm>(emptyForm());
 
@@ -247,6 +250,26 @@ export default function EmdRegisterPage() {
       return null;
     }
     return picked;
+  }
+
+  async function setWorkReceived(c: Contract, received: boolean) {
+    if (!received && !confirm("Mark this work as not received? It will be removed from the Work Register and stay here.")) return;
+    setReceivingId(c.id);
+    try {
+      const res = await fetch(`/api/admin/${companySlug}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SET_WORK_RECEIVED", id: c.id, received }),
+      });
+      const data = await readApiJson(res);
+      if (!res.ok) throw new Error(data?.error || "This could not be saved.");
+      setContracts((prev) => prev.map((row) => (row.id === c.id ? { ...row, workStatus: data.workStatus } : row)));
+    } catch (err: any) {
+      alert(friendlyPublicError(err.message || "This could not be saved."));
+    } finally {
+      setReceivingId("");
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -370,7 +393,7 @@ export default function EmdRegisterPage() {
   }
 
   const pickedCount = emdRows.filter((r) => selectedIds.includes(r.id)).length;
-  const totalEmd = emdRows.reduce((sum, c) => sum + Number(c.emdAmount || 0), 0);
+  const totals = emdTotals(emdRows);
 
   return (
     <div className="space-y-5">
@@ -382,7 +405,7 @@ export default function EmdRegisterPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">EMD Register</h1>
           <p className="text-sm text-slate-500">
-            Pre-contract earnest money — issue, maturity and release. Create here or edit works from Work Index.
+            Pre-contract earnest money — issue, maturity and release. Enter every EMD here; choose Yes under Work received to show that work in the Work Register.
           </p>
           <p className="text-xs text-slate-400 mt-1">
             <Link href={`/${companySlug}/dashboard`} className="font-semibold text-blue-700 hover:underline">
@@ -439,7 +462,7 @@ export default function EmdRegisterPage() {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">EMD Total</div>
-          <div className="text-xl font-black text-amber-700 mt-0.5">₹{totalEmd.toLocaleString("en-IN")}</div>
+          <div className="text-xl font-black text-amber-700 mt-0.5">₹{totals.issue.toLocaleString("en-IN")}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Selected</div>
@@ -487,6 +510,7 @@ export default function EmdRegisterPage() {
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Department / Division</th>
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">NIT No.</th>
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle min-w-[180px]">Name of Work</th>
+                  <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Work received?</th>
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Kind</th>
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Estimate Cost</th>
                   <th rowSpan={2} className="border border-slate-300 p-1.5 text-center align-middle">Tender Amount</th>
@@ -526,7 +550,7 @@ export default function EmdRegisterPage() {
               <tbody>
                 {emdRows.length === 0 ? (
                   <tr>
-                    <td colSpan={27} className="border border-slate-300 p-8 text-center text-slate-500">
+                    <td colSpan={28} className="border border-slate-300 p-8 text-center text-slate-500">
                       No EMD entries yet. Click &quot;New EMD Entry&quot; to create one, or add a work in Work Index and edit EMD here.
                     </td>
                   </tr>
@@ -546,6 +570,22 @@ export default function EmdRegisterPage() {
                       <td className="border border-slate-300 p-1.5">{c.departmentName || "—"}</td>
                       <td className="border border-slate-300 p-1.5 font-mono">{c.tenderNo || "—"}</td>
                       <td className="border border-slate-300 p-1.5 min-w-[180px]">{c.workName || "—"}</td>
+                      <td className="border border-slate-300 p-1.5 text-center">
+                        <select
+                          value={isWorkReceived(c) ? "YES" : "NO"}
+                          disabled={receivingId === c.id}
+                          onChange={(e) => void setWorkReceived(c, e.target.value === "YES")}
+                          aria-label={`Work received: ${c.workName || c.clientName || "EMD"}`}
+                          className={`px-2 py-1 rounded border text-[11px] font-bold disabled:opacity-50 ${
+                            isWorkReceived(c)
+                              ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                              : "bg-white border-slate-300 text-slate-600"
+                          }`}
+                        >
+                          <option value="NO">No</option>
+                          <option value="YES">Yes</option>
+                        </select>
+                      </td>
                       <td className="border border-slate-300 p-1.5 whitespace-nowrap">{workKindLabel(c.contractType)}</td>
                       <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.estimateCost)}</td>
                       <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(c.tenderAmount)}</td>
@@ -582,13 +622,25 @@ export default function EmdRegisterPage() {
                   ))
                 )}
                 {emdRows.length ? (
+                  <>
                   <tr className="bg-slate-50 font-bold">
-                    <td className="border border-slate-300 p-1.5" colSpan={13}>
-                      Total Amount =
-                    </td>
-                    <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(totalEmd)}</td>
-                    <td className="border border-slate-300 p-1.5" colSpan={13} />
+                    <td className="border border-slate-300 p-1.5" colSpan={11} />
+                    <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>EMD Issue Total</td>
+                    <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(totals.issue)}</td>
+                    <td className="border border-slate-300 p-1.5" />
+                    <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>EMD Maturity Total</td>
+                    <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(totals.maturity)}</td>
+                    <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>EMD Release Total</td>
+                    <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(totals.release)}</td>
+                    <td className="border border-slate-300 p-1.5" colSpan={4} />
                   </tr>
+                  <tr className="bg-amber-50 font-bold">
+                    <td className="border border-slate-300 p-1.5" colSpan={11} />
+                    <td className="border border-slate-300 p-1.5 text-right" colSpan={12}>Difference (Issue - Release)</td>
+                    <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(totals.difference)}</td>
+                    <td className="border border-slate-300 p-1.5" colSpan={4} />
+                  </tr>
+                  </>
                 ) : null}
               </tbody>
             </table>

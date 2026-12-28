@@ -13,6 +13,7 @@ import {
 import { financialYearLabel, isFinancialYear, withFinancialYear } from "@/lib/financialYear";
 import { dutySiteOptions, workAndSiteOptions } from "@/lib/workSiteOptions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
+import { isWorkReceived } from "@/lib/workReceived";
 import ListPicker from "@/components/admin/ListPicker";
 import { compareDatesAsc, formatDateDmy, maskDmyInput } from "@/lib/applicantFormFields";
 import {
@@ -23,6 +24,7 @@ import {
   pgMaturityFdNo as maturityFdNoOf,
   pgReleaseBgNo as releaseBgNoOf,
   pgReleaseFdNo as releaseFdNoOf,
+  pgTotals,
 } from "@/lib/downloadPgRegisterExcel";
 import {
   downloadWorkRegisterExcel,
@@ -502,7 +504,8 @@ export default function CrmPage() {
     setLoading(true);
     loadCrmBook(companySlug, financialYear)
       .then((data) => {
-        setContracts(data.contracts || []);
+        // Tenders still waiting for a result stay in the EMD Register only.
+        setContracts((data.contracts || []).filter(isWorkReceived));
         setSites(data.sites || []);
         setCompany(data.company || null);
         setListError("");
@@ -1103,6 +1106,7 @@ export default function CrmPage() {
 
   // Totals for KPIs (respect track / kind-of-work filter)
   const totalTenderValue = filteredContracts.reduce((acc, c) => acc + Number(c.tenderAmount || 0), 0);
+  const pgRegisterTotals = pgTotals(pgRows);
   const totalPgActive = filteredContracts
     .filter((c) => c.pgStatus === "ACTIVE" || c.pgStatus === "SUBMITTED")
     .reduce((acc, c) => acc + Number(c.pgAmount || 0), 0);
@@ -1248,7 +1252,7 @@ export default function CrmPage() {
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Works</div>
           <div className="text-2xl font-black text-slate-900 mt-0.5">{filteredContracts.length}</div>
           <div className="text-[10px] text-slate-500 mt-1">
-            {trackLabel ? `${trackLabel} works` : "Contracts & Tenders"}
+            {trackLabel ? `${trackLabel} works` : "Works received"}
           </div>
         </div>
 
@@ -1367,7 +1371,6 @@ export default function CrmPage() {
               className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             >
               <option value="ALL">All Work Stages</option>
-              <option value="TENDER_EMD">Pre-Contract (Tender / EMD)</option>
               <option value="AWARDED_PG">Awarded (PG Submitted)</option>
               <option value="IN_PROGRESS">In Progress (Execution)</option>
               <option value="COMPLETED">Completed</option>
@@ -1401,7 +1404,7 @@ export default function CrmPage() {
               ? "No records matched your search and filter criteria. Try resetting filters."
               : trackLabel
                 ? `No ${trackLabel} works yet. Add a new entry from Work Index → Show all Category of work.`
-                : "No contract or tender records have been registered yet. Click '+ New Work Register Entry' to record your first contract."}
+                : "No received works yet. Choose Yes under Work received in the EMD Register, or click '+ New Work Register Entry'."}
           </p>
           {(searchQuery ||
             statusFilter !== "ALL" ||
@@ -1858,6 +1861,27 @@ export default function CrmPage() {
                         </td>
                       </tr>
                     ))}
+                    {pgRows.length ? (
+                      <>
+                      <tr className="bg-slate-50 font-bold">
+                        <td className="border border-slate-300 p-1.5" colSpan={9} />
+                        <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>P.G. Issue Total</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(pgRegisterTotals.issue)}</td>
+                        <td className="border border-slate-300 p-1.5" />
+                        <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>P.G. Maturity Total</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(pgRegisterTotals.maturity)}</td>
+                        <td className="border border-slate-300 p-1.5 text-right" colSpan={3}>P.G. Release Total</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(pgRegisterTotals.release)}</td>
+                        <td className="border border-slate-300 p-1.5" colSpan={4} />
+                      </tr>
+                      <tr className="bg-purple-50 font-bold">
+                        <td className="border border-slate-300 p-1.5" colSpan={9} />
+                        <td className="border border-slate-300 p-1.5 text-right" colSpan={12}>Difference (Issue - Release)</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">{moneyCell(pgRegisterTotals.difference)}</td>
+                        <td className="border border-slate-300 p-1.5" colSpan={4} />
+                      </tr>
+                      </>
+                    ) : null}
                   </tbody>
                 </table>
               </div>

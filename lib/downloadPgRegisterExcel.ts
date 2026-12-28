@@ -41,6 +41,15 @@ export function pgReleaseBgNo(row: any) {
   return text(row.pgReleaseBgNo) || (isBg(row) ? text(row.pgReleaseRef) : "");
 }
 
+/** Column totals shown under issue, maturity and release, and issue minus release. */
+export function pgTotals(rows: any[]) {
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const sum = (key: string) => round(rows.reduce((total, row) => total + Number(row[key] || 0), 0));
+  const issue = sum("pgAmount");
+  const release = sum("pgReleaseAmount");
+  return { issue, maturity: sum("pgMaturityAmount"), release, difference: round(issue - release) };
+}
+
 export async function downloadPgRegisterExcel({
   companyName,
   rows,
@@ -162,6 +171,34 @@ export async function downloadPgRegisterExcel({
     });
     excelRow.height = 28;
   });
+
+  const totals = pgTotals(rows);
+  const totalRow = sheet.addRow([
+    "", "", "", "", "", "", "", "",
+    "P.G. Issue Total", "", "", totals.issue, "",
+    "P.G. Maturity Total", "", "", totals.maturity,
+    "P.G. Release Total", "", "", totals.release,
+    "", "", "",
+  ]);
+  totalRow.font = { name: "Arial", size: 8, bold: true };
+  totalRow.eachCell((cell) => {
+    cell.border = thin as ExcelJS.Borders;
+  });
+  for (const [from, to] of [["I", "K"], ["N", "P"], ["R", "T"]]) {
+    sheet.mergeCells(`${from}${totalRow.number}:${to}${totalRow.number}`);
+    sheet.getCell(`${from}${totalRow.number}`).alignment = { horizontal: "right" };
+  }
+  const differenceRow = sheet.addRow([
+    "", "", "", "", "", "", "", "",
+    "Difference (Issue - Release)", "", "", "", "", "", "", "", "", "", "", "", totals.difference,
+    "", "", "",
+  ]);
+  differenceRow.font = { name: "Arial", size: 8, bold: true };
+  differenceRow.eachCell((cell) => {
+    cell.border = thin as ExcelJS.Borders;
+  });
+  sheet.mergeCells(`I${differenceRow.number}:T${differenceRow.number}`);
+  sheet.getCell(`I${differenceRow.number}`).alignment = { horizontal: "right" };
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer as ArrayBuffer], {

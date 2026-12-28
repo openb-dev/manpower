@@ -778,7 +778,11 @@ export async function loadCrmBook(companySlug: string, financialYear?: string | 
       deletedAt: null,
       ...(fy ? { financialYear: fy } : {}),
     },
-    include: { _count: { select: { invoices: true, purchases: true } } },
+    include: {
+      _count: {
+        select: { invoices: { where: { deletedAt: null } }, purchases: { where: { deletedAt: null } } },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
   const sites = await loadDutySites(company.id);

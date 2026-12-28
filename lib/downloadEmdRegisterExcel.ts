@@ -36,6 +36,15 @@ export function emdReleaseDdNo(row: any) {
   return text(row.emdRefundRef);
 }
 
+/** Column totals shown under issue, maturity and release, and issue minus release. */
+export function emdTotals(rows: any[]) {
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const sum = (key: string) => round(rows.reduce((total, row) => total + Number(row[key] || 0), 0));
+  const issue = sum("emdAmount");
+  const release = sum("emdReleaseAmount");
+  return { issue, maturity: sum("emdMaturityAmount"), release, difference: round(issue - release) };
+}
+
 export async function downloadEmdRegisterExcel({
   companyName,
   rows,
@@ -189,14 +198,33 @@ export async function downloadEmdRegisterExcel({
     excelRow.height = 28;
   });
 
-  const total = rows.reduce((sum, row) => sum + Number(row.emdAmount || 0), 0);
+  const totals = emdTotals(rows);
   const totalRow = sheet.addRow([
-    "", "", "", "", "Total Amount =", "", "", "", "", "", "", total, "", "", "", "", "", "", "", "", "", "", "", "",
+    "", "", "", "", "", "", "", "",
+    "EMD Issue Total", "", "", totals.issue, "",
+    "EMD Maturity Total", "", "", totals.maturity,
+    "EMD Release Total", "", "", totals.release,
+    "", "", "",
   ]);
   totalRow.font = { name: "Arial", size: 8, bold: true };
   totalRow.eachCell((cell) => {
     cell.border = thin as ExcelJS.Borders;
   });
+  for (const [from, to] of [["I", "K"], ["N", "P"], ["R", "T"]]) {
+    sheet.mergeCells(`${from}${totalRow.number}:${to}${totalRow.number}`);
+    sheet.getCell(`${from}${totalRow.number}`).alignment = { horizontal: "right" };
+  }
+  const differenceRow = sheet.addRow([
+    "", "", "", "", "", "", "", "",
+    "Difference (Issue - Release)", "", "", "", "", "", "", "", "", "", "", "", totals.difference,
+    "", "", "",
+  ]);
+  differenceRow.font = { name: "Arial", size: 8, bold: true };
+  differenceRow.eachCell((cell) => {
+    cell.border = thin as ExcelJS.Borders;
+  });
+  sheet.mergeCells(`I${differenceRow.number}:T${differenceRow.number}`);
+  sheet.getCell(`I${differenceRow.number}`).alignment = { horizontal: "right" };
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer as ArrayBuffer], {

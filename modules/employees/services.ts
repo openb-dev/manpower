@@ -9,7 +9,7 @@ import {
   Prisma,
   WageBasis,
 } from "@prisma/client";
-import { isEmploymentCategory, isWageBasis } from "@/lib/employmentCategory";
+import { CHOOSE_CATEGORY_MESSAGE, isEmploymentCategory, isWageBasis } from "@/lib/employmentCategory";
 
 export async function approveApplicantAndCreateEmployee({
   companyId,
@@ -123,7 +123,7 @@ export async function approveApplicantAndCreateEmployee({
 
     const categoryRaw = String(employmentCategory || "").toUpperCase();
     if (!isEmploymentCategory(categoryRaw)) {
-      throw new Error("Please select Permanent, Contractual or Sub-contractual.");
+      throw new Error(CHOOSE_CATEGORY_MESSAGE);
     }
     const category = categoryRaw as EmploymentCategory;
     let linkedSubContractId: string | null = null;

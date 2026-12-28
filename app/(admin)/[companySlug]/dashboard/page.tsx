@@ -25,6 +25,7 @@ import {
   IndianRupee,
   Award,
   NotebookPen,
+  Car,
 } from "lucide-react";
 import { loadDashboard } from "../actions";
 import { statusLabel } from "@/components/admin/SimpleGuide";
@@ -103,6 +104,7 @@ export default function DashboardPage() {
     { href: `/${companySlug}/office-management/employees`, label: "Employee Details", note: "Office employee register", icon: Users },
     { href: `/${companySlug}/office-management/attendance`, label: "Attendance", note: "Daily attendance of employees", icon: CalendarCheck },
     { href: `/${companySlug}/office-management/dsr`, label: "DSR", note: "Employee daily task form", icon: NotebookPen },
+    { href: `/${companySlug}/office-management/vehicles`, label: "Vehicles Details", note: "History, log book, fuel, services and expenses", icon: Car },
   ];
   const officeLinks = [
     { href: `/${companySlug}/emd-register`, label: "EMD Register", note: "Pre-contract earnest money — issue, maturity, release", icon: Landmark },

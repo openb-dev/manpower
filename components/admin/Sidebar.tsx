@@ -27,6 +27,7 @@ import {
   Building2,
   IndianRupee,
   NotebookPen,
+  Car,
 } from "lucide-react";
 import NkLogo from "@/components/NkLogo";
 import { isNkCompany } from "@/lib/nkLogo";
@@ -85,6 +86,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
     { href: `/${slug}/office-management/employees`, label: "Employee Details", icon: Users, module: "office-admin" as OfficeModule },
     { href: `/${slug}/office-management/attendance`, label: "Attendance", icon: CalendarCheck, module: "office-admin" as OfficeModule },
     { href: `/${slug}/office-management/dsr`, label: "DSR", icon: NotebookPen, module: "office-admin" as OfficeModule },
+    { href: `/${slug}/office-management/vehicles`, label: "Vehicles Details", icon: Car, module: "office-admin" as OfficeModule },
   ].filter((link) => canAccessModule(user.role, link.module));
 
   const businessLinks = [

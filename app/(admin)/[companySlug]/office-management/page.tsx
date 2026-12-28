@@ -41,6 +41,12 @@ export default function OfficeManagementPage() {
       note: "Each employee fills task name, duration, and details.",
       icon: NotebookPen,
     },
+    {
+      href: `${base}/vehicles`,
+      title: "3. Vehicles Details",
+      note: "Vehicle history, log book, fuel, services and total expenses.",
+      icon: Car,
+    },
   ];
 
   const later = [
@@ -48,7 +54,6 @@ export default function OfficeManagementPage() {
     { title: "D. Individual Ledger", note: "Person-wise office ledger.", icon: FileText },
     { title: "E. Total Expenses", note: "Total employee expenses.", icon: Receipt },
     { title: "2. Office Stationery / Others Expenses", note: "Stationery and other office costs.", icon: ClipboardList },
-    { title: "3. Vehicles Details", note: "History, log book, fuel, and service.", icon: Car },
     { title: "4. Electricity Payment Details", note: "Electricity bills and payments.", icon: Lightbulb },
     { title: "5. Internet Payment Details", note: "Internet bills and payments.", icon: Wifi },
     { title: "6. Office & others Expenses", note: "Other office expenses.", icon: Landmark },
@@ -60,7 +65,7 @@ export default function OfficeManagementPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Office Management</h1>
-        <p className="text-sm text-slate-500">Employee details, attendance, and the daily status report.</p>
+        <p className="text-sm text-slate-500">Employee details, attendance, daily status report, and vehicles.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

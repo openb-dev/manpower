@@ -10,7 +10,7 @@ import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 import { applicantPhotoUrl, applicationDisplayId, applicationSerialNo, filledByAdminInfo, filledByAdminLine, formatDateDmy, indianAddressLine } from "@/lib/applicantFormFields";
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
 import { DutySiteSelect, OTHER_SITE_VALUE, siteChoiceReady } from "@/components/admin/DutySiteSelect";
-import { EMPLOYMENT_CATEGORIES, WAGE_BASES } from "@/lib/employmentCategory";
+import { CHOOSE_CATEGORY_MESSAGE, EMPLOYMENT_CATEGORIES, WAGE_BASES, isEmploymentCategory } from "@/lib/employmentCategory";
 
 
 const ApplicantPaperForm = dynamic(
@@ -237,12 +237,8 @@ export default function ApplicantBookPage() {
       setActionError("Employee ID No. is required when making an employee.");
       return;
     }
-    if (
-      employmentCategory !== "PERMANENT" &&
-      employmentCategory !== "CONTRACTUAL" &&
-      employmentCategory !== "SUB_CONTRACTUAL"
-    ) {
-      setActionError("Please select Permanent, Contractual or Sub-contractual.");
+    if (!isEmploymentCategory(employmentCategory)) {
+      setActionError(CHOOSE_CATEGORY_MESSAGE);
       return;
     }
     if (employmentCategory === "SUB_CONTRACTUAL" && !subContractId.trim()) {

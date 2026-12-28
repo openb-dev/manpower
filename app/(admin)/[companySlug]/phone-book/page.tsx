@@ -65,7 +65,7 @@ export default function PhoneBookPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">Phone book</h1>
           <p className="text-sm text-slate-500">
-            Name, job, phone, WhatsApp, email, address, reference, photo and site.
+            Photo, name, job, phone, WhatsApp, site, email, address and reference.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -131,10 +131,10 @@ export default function PhoneBookPage() {
                 <th className="border border-slate-300 p-2">Job Category / Designation</th>
                 <th className="border border-slate-300 p-2">Phone No</th>
                 <th className="border border-slate-300 p-2">WhatsApp Number</th>
+                <th className="border border-slate-300 p-2">Site / Location</th>
                 <th className="border border-slate-300 p-2">Email</th>
                 <th className="border border-slate-300 p-2">Address</th>
                 <th className="border border-slate-300 p-2">Reference</th>
-                <th className="border border-slate-300 p-2">Site / Location</th>
               </tr>
             </thead>
             <tbody>
@@ -192,10 +192,10 @@ export default function PhoneBookPage() {
                         "—"
                       )}
                     </td>
+                    <td className="border border-slate-300 p-2">{row.siteLocation || "—"}</td>
                     <td className="border border-slate-300 p-2 break-all">{row.email || "—"}</td>
                     <td className="border border-slate-300 p-2">{row.address || "—"}</td>
                     <td className="border border-slate-300 p-2">{row.reference || "—"}</td>
-                    <td className="border border-slate-300 p-2">{row.siteLocation || "—"}</td>
                   </tr>
                 ))
               )}

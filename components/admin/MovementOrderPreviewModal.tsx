@@ -12,7 +12,26 @@ import {
   type MovementOrderPerson,
 } from "@/lib/movementOrder";
 import { friendlyPublicError } from "@/lib/publicErrors";
-import { loadSavedMovementOrder, saveMovementOrder } from "@/app/(admin)/[companySlug]/actions";
+import { loadCompanyStamp, loadSavedMovementOrder, saveMovementOrder } from "@/app/(admin)/[companySlug]/actions";
+
+/** Boxes above the sheet, in the order they appear on it. The rest comes from the employee record. */
+const FIELDS = [
+  ["refNo", "Ref. No."],
+  ["date", "Date"],
+  ["toLine1", "To (line 1)"],
+  ["toLine2", "To (line 2)"],
+  ["toLine3", "To (line 3)"],
+  ["toLine4", "To (line 4)"],
+  ["action", "Posted or withdrawn"],
+  ["site", "Site"],
+  ["effectFrom", "With effect from"],
+  ["nomineeDob", "Nominee's date of birth"],
+  ["inPlaceOf1", "In place of (1)"],
+  ["inPlaceOf2", "In place of (2)"],
+] as const;
+
+const LABEL_CLASS = "text-xs font-semibold text-slate-600";
+const INPUT_CLASS = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium text-slate-900";
 
 export default function MovementOrderPreviewModal({
   companySlug,
@@ -31,6 +50,7 @@ export default function MovementOrderPreviewModal({
   const [ready, setReady] = useState(false);
   const [savedNote, setSavedNote] = useState("");
   const [draft, setDraft] = useState<MovementOrderDraft>(() => defaultMovementOrderDraft(person));
+  const [stamp, setStamp] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fitRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -54,9 +74,10 @@ export default function MovementOrderPreviewModal({
     setReady(false);
     setSavedNote("");
     setDraft(defaultMovementOrderDraft(person));
-    loadSavedMovementOrder(companySlug, person.id)
-      .then((saved) => {
+    Promise.all([loadSavedMovementOrder(companySlug, person.id), loadCompanyStamp(companySlug)])
+      .then(([saved, stampImage]) => {
         if (cancelled) return;
+        setStamp(stampImage);
         if (saved) setDraft(normalizeMovementOrderDraft(saved, person));
       })
       .catch((err: any) => {
@@ -150,12 +171,40 @@ export default function MovementOrderPreviewModal({
         </div>
         <div ref={rootRef} className="bg-slate-100 p-4 sm:p-6">
           {busy ? <div className="mb-3 text-center text-sm font-semibold text-slate-600">{busy}</div> : null}
+          {ready ? (
+            <div className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2">
+              {FIELDS.map(([key, label]) => (
+                <label key={key} className={LABEL_CLASS}>
+                  {label}
+                  {key === "action" ? (
+                    <select
+                      value={draft.action}
+                      onChange={(e) => {
+                        const action = e.target.value as MovementOrderDraft["action"];
+                        setDraft({ ...draft, action, direction: action === "withdrawn" ? "from" : "at" });
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="posted">Posted at</option>
+                      <option value="withdrawn">Withdrawn from</option>
+                    </select>
+                  ) : (
+                    <input
+                      value={draft[key]}
+                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                      className={INPUT_CLASS}
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          ) : null}
           <div ref={fitRef} className="overflow-x-auto">
             {!ready ? (
               <div className="py-10 text-center text-sm font-semibold text-slate-600">Loading movement order...</div>
             ) : (
               <div style={{ zoom }}>
-                <MovementOrderForm company={company} person={person} draft={draft} onDraftChange={setDraft} />
+                <MovementOrderForm company={company} person={person} draft={draft} stamp={stamp} onDraftChange={setDraft} />
               </div>
             )}
           </div>

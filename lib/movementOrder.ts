@@ -1,6 +1,8 @@
 import { applicantPhotoUrl, formatDateDmy } from "@/lib/applicantFormFields";
 import { isNkCompany } from "@/lib/nkLogo";
 
+export const DEFAULT_SIGNATORY = "Authorised Signatory";
+
 export type MovementOrderCompany = {
   slug: string;
   name: string;

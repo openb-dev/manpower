@@ -12,7 +12,7 @@ import {
   type ExperienceCertificateDraft,
 } from "@/lib/experienceCertificate";
 import { friendlyPublicError } from "@/lib/publicErrors";
-import { loadExperienceCertificate, saveExperienceCertificate } from "@/app/(admin)/[companySlug]/actions";
+import { loadCompanyStamp, loadExperienceCertificate, saveExperienceCertificate } from "@/app/(admin)/[companySlug]/actions";
 
 export default function ExperienceCertificateModal({
   companySlug,
@@ -30,6 +30,7 @@ export default function ExperienceCertificateModal({
   const [error, setError] = useState("");
   const [person, setPerson] = useState<any>(null);
   const [draft, setDraft] = useState<ExperienceCertificateDraft | null>(null);
+  const [stamp, setStamp] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fitRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -51,9 +52,10 @@ export default function ExperienceCertificateModal({
     let cancelled = false;
     setReady(false);
     setError("");
-    loadExperienceCertificate(companySlug, employeeId)
-      .then((data) => {
+    Promise.all([loadExperienceCertificate(companySlug, employeeId), loadCompanyStamp(companySlug)])
+      .then(([data, stampImage]) => {
         if (cancelled) return;
+        setStamp(stampImage);
         const fresh = defaultExperienceCertificateDraft(data.person);
         setPerson(data.person);
         setDraft(data.draft ? sanitizeExperienceCertificateDraft(data.draft, fresh) : fresh);
@@ -202,7 +204,7 @@ export default function ExperienceCertificateModal({
               <div className="py-10 text-center text-sm font-semibold text-slate-600">Loading certificate...</div>
             ) : (
               <div style={{ zoom }}>
-                <ExperienceCertificateSheet company={company} draft={draft} onChange={setDraft} />
+                <ExperienceCertificateSheet company={company} draft={draft} stamp={stamp} onChange={setDraft} />
               </div>
             )}
           </div>

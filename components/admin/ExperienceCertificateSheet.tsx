@@ -4,15 +4,18 @@ import React from "react";
 import { isNkCompany } from "@/lib/nkLogo";
 import type { MovementOrderCompany } from "@/lib/movementOrder";
 import type { ExperienceCertificateDraft } from "@/lib/experienceCertificate";
+import CompanySignOff from "@/components/admin/CompanySignOff";
 import { NkLetterheadFooter, NkLetterheadHeader } from "@/components/admin/NkLetterhead";
 
 export default function ExperienceCertificateSheet({
   company,
   draft,
+  stamp,
   onChange,
 }: {
   company: MovementOrderCompany;
   draft: ExperienceCertificateDraft;
+  stamp: string | null;
   onChange: (draft: ExperienceCertificateDraft) => void;
 }) {
   const nk = isNkCompany(company.slug);
@@ -76,9 +79,8 @@ export default function ExperienceCertificateSheet({
           We wish {draft.pronoun} every success in {draft.possessive} future professional endeavours.
         </p>
 
-        <div className="mt-14">
-          <p>For {nk ? "M/s. N.K. Enterprise" : company.name}</p>
-          <p className="mt-12 font-semibold">{draft.signatory}</p>
+        <div className="mt-10">
+          <CompanySignOff company={company} stamp={stamp} signatory={draft.signatory} />
         </div>
       </div>
 

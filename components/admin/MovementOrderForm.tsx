@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import CompanySignOff from "@/components/admin/CompanySignOff";
 import { isNkCompany } from "@/lib/nkLogo";
 import type { MovementOrderCompany, MovementOrderDraft, MovementOrderPerson } from "@/lib/movementOrder";
 
@@ -30,11 +31,13 @@ export default function MovementOrderForm({
   company,
   person,
   draft,
+  stamp,
   onDraftChange,
 }: {
   company: MovementOrderCompany;
   person: MovementOrderPerson;
   draft: MovementOrderDraft;
+  stamp: string | null;
   onDraftChange: (draft: MovementOrderDraft) => void;
 }) {
   function patch(partial: Partial<MovementOrderDraft>) {
@@ -181,11 +184,13 @@ export default function MovementOrderForm({
             </p>
           </div>
 
-          <div className="mt-10 flex items-end justify-between text-[13px]">
+          <div className="mt-5 flex items-end justify-between text-[13px]">
             <div>
               <p>Thanking you,</p>
               <p>Yoursfaithfully,</p>
-              <p className="mt-8 font-semibold">For {company.name.replace(/^M\/s\.\s*/i, "")}</p>
+              <div className="mt-4">
+                <CompanySignOff company={company} stamp={stamp} />
+              </div>
             </div>
             <p className="pb-1">(Signature Attested)</p>
           </div>

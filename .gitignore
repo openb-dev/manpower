@@ -12,6 +12,8 @@ server/data/*
 *.tgz
 *.xlsx
 Client-Daily-Work-Tracker.xlsx
+# Signature and stamp images. Copy these to the server by hand, never commit them.
+/private/
 .DS_Store
 Thumbs.db
 .cursor/

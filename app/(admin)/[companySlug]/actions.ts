@@ -1,6 +1,9 @@
 "use server";
 
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { auth } from "@/lib/auth";
+import { isNkCompany } from "@/lib/nkLogo";
 import { prisma } from "@/lib/db";
 import { aadhaarDisplayOf, ensurePeople } from "@/lib/personIdentity";
 import { ApplicantStatus, AttendanceStatus, EmployeeKind, EmploymentCategory, Role } from "@prisma/client";
@@ -221,6 +224,22 @@ export async function savePayslip(companySlug: string, employeeId: string, month
 
 export async function loadMovementOrderBook(companySlug: string, search?: string) {
   return loadIdCardBook(companySlug, search);
+}
+
+/**
+ * Stamp and signature image as a data URL, or null when the file is not on this server.
+ * It is kept out of git and `public/` so that only signed-in company users can get it.
+ */
+export async function loadCompanyStamp(companySlug: string): Promise<string | null> {
+  const { company } = await requireCompany(companySlug);
+  if (!isNkCompany(company.slug)) return null;
+  try {
+    const image = await readFile(path.join(process.cwd(), "private", "nk-signature.png"));
+    return `data:image/png;base64,${image.toString("base64")}`;
+  } catch (error) {
+    console.warn("[loadCompanyStamp] private/nk-signature.png could not be read.", error);
+    return null;
+  }
 }
 
 export async function loadSavedMovementOrder(companySlug: string, employeeId: string) {

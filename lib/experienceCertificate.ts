@@ -1,4 +1,4 @@
-import { designationOf } from "@/lib/movementOrder";
+import { DEFAULT_SIGNATORY, designationOf } from "@/lib/movementOrder";
 
 export type ExperienceCertificateDraft = {
   refNo: string;
@@ -102,7 +102,7 @@ export function defaultExperienceCertificateDraft(person: any): ExperienceCertif
     site: text(person?.site?.name),
     pronoun: words.pronoun,
     possessive: words.possessive,
-    signatory: "Proprietor",
+    signatory: DEFAULT_SIGNATORY,
   };
 }
 
@@ -112,6 +112,8 @@ export function sanitizeExperienceCertificateDraft(raw: unknown, base: Experienc
   for (const key of Object.keys(base) as (keyof ExperienceCertificateDraft)[]) {
     if (saved[key] !== undefined) draft[key] = text(saved[key]).slice(0, 400);
   }
+  // "Proprietor" was the old default and is now part of the stamp.
+  if (draft.signatory === "Proprietor") draft.signatory = DEFAULT_SIGNATORY;
   return draft;
 }
 

@@ -69,7 +69,7 @@ export default function DashboardPage() {
     {
       href: `/${companySlug}/phone-book`,
       label: "Phone book",
-      note: "Live contacts from the Employees table",
+      note: "Contacts of employees, new applicants and shortlisted",
       icon: Phone,
     },
     {

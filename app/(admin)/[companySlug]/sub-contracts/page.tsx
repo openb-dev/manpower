@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Building2, Plus, Trash2 } from "lucide-react";
-import HrmHeader from "@/components/admin/HrmHeader";
 import { loadSubContractsBook } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
 
@@ -54,7 +53,6 @@ export default function SubContractsPage() {
 
   return (
     <div className="space-y-5">
-      <HrmHeader companySlug={companySlug} activeTab="sub-contracts" />
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import HrmHeader from "@/components/admin/HrmHeader";
 import MovementOrderPreviewModal from "@/components/admin/MovementOrderPreviewModal";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadMovementOrderBook, loadReportPerson } from "../actions";
@@ -53,8 +52,6 @@ export default function MovementOrderModulePage() {
 
   return (
     <div className="space-y-6">
-      <HrmHeader companySlug={companySlug} activeTab="movement-orders" />
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Movement Order</h1>

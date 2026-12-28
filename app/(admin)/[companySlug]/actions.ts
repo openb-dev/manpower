@@ -791,10 +791,10 @@ export async function loadClientDetailsBook(companySlug: string) {
   });
 }
 
-export async function loadPhoneBook(companySlug: string, search?: string) {
-  const { company } = await requireCompany(companySlug);
+export async function loadPhoneBook(companySlug: string, opts: { tab?: string; search?: string } = {}) {
+  const { user, company } = await requireCompany(companySlug);
   const { listPhoneBook } = await import("@/modules/phoneBook/services");
-  const rows = await listPhoneBook(company.id, search);
+  const { rows, tabs } = await listPhoneBook(company.id, user.role, opts);
   return toClientJson({
     company: {
       id: company.id,
@@ -803,6 +803,7 @@ export async function loadPhoneBook(companySlug: string, search?: string) {
       shortName: company.shortName,
     },
     rows,
+    tabs,
   });
 }
 

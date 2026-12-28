@@ -692,8 +692,8 @@ export async function POST(
     }
 
     if (body.action === "LIST_PHONE_BOOK") {
-      const rows = await listPhoneBook(company.id, body.search);
-      return NextResponse.json({ rows });
+      const data = await listPhoneBook(company.id, user.role, { tab: body.tab, search: body.search });
+      return NextResponse.json(data);
     }
 
     return NextResponse.json({ error: "Invalid action." }, { status: 400 });

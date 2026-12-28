@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import HrmHeader from "@/components/admin/HrmHeader";
 import PayslipModal from "@/components/admin/PayslipModal";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { listPayslipEmployeeIds, loadMovementOrderBook, loadReportPerson } from "../actions";
@@ -80,8 +79,6 @@ export default function PayslipModulePage() {
 
   return (
     <div className="space-y-6">
-      <HrmHeader companySlug={companySlug} activeTab="payslips" />
-
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Payslip</h1>

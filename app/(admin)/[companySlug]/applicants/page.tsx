@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import HrmHeader from "@/components/admin/HrmHeader";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadApplicantBook, loadApplicantDetail, loadSubContractsBook } from "../actions";
 import { downloadPaperFormPdf, paperFormFileName, printPaperFormPdf } from "@/lib/downloadPaperFormPdf";
@@ -428,8 +427,6 @@ export default function ApplicantBookPage() {
   return (
     <div className="space-y-6">
       <div className={selectedApplicant ? "print:hidden space-y-6" : "space-y-6"}>
-      <HrmHeader companySlug={companySlug} activeTab="applicants" />
-
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

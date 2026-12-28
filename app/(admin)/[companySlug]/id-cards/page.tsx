@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import HrmHeader from "@/components/admin/HrmHeader";
 import IdCardPreviewModal from "@/components/admin/IdCardPreviewModal";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadIdCardBook, loadReportPerson } from "../actions";
@@ -54,8 +53,6 @@ export default function IdCardModulePage() {
 
   return (
     <div className="space-y-6">
-      <HrmHeader companySlug={companySlug} activeTab="id-cards" />
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">ID Card</h1>

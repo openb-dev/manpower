@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import HrmHeader from "@/components/admin/HrmHeader";
 import ExperienceCertificateModal from "@/components/admin/ExperienceCertificateModal";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadExperienceCertificateBook } from "../actions";
@@ -39,8 +38,6 @@ export default function ExperienceCertificatePage() {
 
   return (
     <div className="space-y-6">
-      <HrmHeader companySlug={companySlug} activeTab="experience-certificates" />
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Experience Certificate</h1>

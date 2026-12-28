@@ -4759,7 +4759,6 @@ function ApplyPageInner() {
                         window.location.href = `/apply/${companySlug}?fill=admin`;
                         return;
                       }
-                      setAdminFiller((prev) => ({ ...prev, confirmed: false }));
                       setSelectedRole(null);
                       setSelectedCategory(null);
                       setSubContractMode(false);

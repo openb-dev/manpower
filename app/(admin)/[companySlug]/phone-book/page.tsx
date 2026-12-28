@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { Phone } from "lucide-react";
-import HrmHeader from "@/components/admin/HrmHeader";
 import { loadPhoneBook } from "../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
+
+type TabId = "EMPLOYEES" | "NEW" | "SHORTLISTED";
+
+const TAB_TEXT: Record<TabId, { label: string; empty: string }> = {
+  EMPLOYEES: { label: "Employees", empty: "No employees found. Add people from Employees first." },
+  NEW: { label: "New applicants", empty: "No new applicants found." },
+  SHORTLISTED: { label: "Shortlisted", empty: "No shortlisted applicants found." },
+};
 
 export default function PhoneBookPage() {
   const params = useParams();
@@ -14,29 +21,42 @@ export default function PhoneBookPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<TabId>("EMPLOYEES");
+  const [tabs, setTabs] = useState<{ id: TabId; count: number }[]>([]);
+  const latestLoad = useRef(0);
 
-  function loadData(q = search) {
+  function loadData(nextTab: TabId = tab) {
+    const loadId = ++latestLoad.current;
     setLoading(true);
-    loadPhoneBook(companySlug, q)
+    loadPhoneBook(companySlug, { tab: nextTab, search })
       .then((data) => {
+        if (loadId !== latestLoad.current) return;
         setRows(data.rows || []);
+        setTabs(data.tabs || []);
         setError("");
       })
       .catch((err) => {
+        if (loadId !== latestLoad.current) return;
         setRows([]);
         setError(friendlyPublicError(err.message || "Phone book could not be loaded."));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (loadId === latestLoad.current) setLoading(false);
+      });
+  }
+
+  function openTab(nextTab: TabId) {
+    setTab(nextTab);
+    loadData(nextTab);
   }
 
   useEffect(() => {
-    if (companySlug) loadData("");
+    if (companySlug) loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companySlug]);
 
   return (
     <div className="space-y-5">
-      <HrmHeader companySlug={companySlug} activeTab="phone-book" />
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">
@@ -45,7 +65,7 @@ export default function PhoneBookPage() {
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-2">Phone book</h1>
           <p className="text-sm text-slate-500">
-            Live list from Employees — name, job, phone, WhatsApp, email, address, reference, photo and site.
+            Name, job, phone, WhatsApp, email, address, reference, photo and site.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -66,6 +86,35 @@ export default function PhoneBookPage() {
           </button>
         </div>
       </div>
+
+      {tabs.length > 1 ? (
+        <div role="tablist" aria-label="Phone book lists" className="flex flex-wrap gap-1 border-b border-slate-300">
+          {tabs.map(({ id, count }) => {
+            const active = id === tab;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => openTab(id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 min-h-10 text-sm font-bold whitespace-nowrap border-b-2 -mb-px transition ${
+                  active
+                    ? "border-blue-600 text-blue-700"
+                    : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
+                }`}
+              >
+                {TAB_TEXT[id].label}
+                <span
+                  className={`text-[11px] px-1.5 py-0.5 rounded ${active ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"}`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="p-10 text-center text-slate-500 bg-white border border-slate-200 rounded-xl">Loading...</div>
@@ -92,7 +141,7 @@ export default function PhoneBookPage() {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="border border-slate-300 p-8 text-center text-slate-400">
-                    No employees found. Add people from Employees first.
+                    {TAB_TEXT[tab].empty}
                   </td>
                 </tr>
               ) : (
@@ -115,8 +164,8 @@ export default function PhoneBookPage() {
                     </td>
                     <td className="border border-slate-300 p-2 font-semibold">
                       {row.name}
-                      {row.employeeCode ? (
-                        <span className="block text-[10px] font-mono text-slate-500">{row.employeeCode}</span>
+                      {row.code ? (
+                        <span className="block text-[10px] font-mono text-slate-500">{row.code}</span>
                       ) : null}
                     </td>
                     <td className="border border-slate-300 p-2">{row.designation || "—"}</td>

@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import HrmHeader from "@/components/admin/HrmHeader";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadEmployeeBook, loadReportPerson } from "../actions";
 import { friendlyPublicError, readApiJson } from "@/lib/publicErrors";
@@ -129,8 +128,6 @@ export default function EmployeeBookPage() {
   return (
     <div className="space-y-6">
       <div className={selectedEmployee ? "print:hidden space-y-6" : "space-y-6"}>
-      <HrmHeader companySlug={companySlug} activeTab="employees" />
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Employees</h1>

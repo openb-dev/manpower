@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import OfficeAdminHeader from "@/components/admin/OfficeAdminHeader";
 import { statusLabel } from "@/components/admin/SimpleGuide";
 import { loadOfficeEmployeeBook } from "../../actions";
 import { friendlyPublicError } from "@/lib/publicErrors";
@@ -37,8 +36,6 @@ export default function OfficeEmployeeDetailsPage() {
 
   return (
     <div className="space-y-6">
-      <OfficeAdminHeader companySlug={companySlug} activeTab="employees" />
-
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Employee Details</h1>

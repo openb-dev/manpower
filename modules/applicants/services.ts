@@ -32,7 +32,7 @@ function extraPostKey(formData: unknown) {
   return "";
 }
 
-function extraPostLabel(formData: unknown) {
+export function extraPostLabel(formData: unknown) {
   const fd = (formData || {}) as Record<string, any>;
   const other = String(fd.otherCategory || "").trim();
   const gem = String(fd.gemProfile || "").trim();

@@ -15,7 +15,6 @@ import {
   Wallet,
   Wifi,
 } from "lucide-react";
-import OfficeAdminHeader from "@/components/admin/OfficeAdminHeader";
 import WorkListCard from "@/components/admin/WorkListCard";
 
 export default function OfficeManagementPage() {
@@ -59,7 +58,6 @@ export default function OfficeManagementPage() {
 
   return (
     <div className="space-y-6">
-      <OfficeAdminHeader companySlug={companySlug} activeTab="home" />
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Office Management</h1>
         <p className="text-sm text-slate-500">Employee details, attendance, and the daily status report.</p>

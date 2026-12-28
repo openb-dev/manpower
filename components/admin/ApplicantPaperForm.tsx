@@ -480,6 +480,15 @@ export function ApplicantPaperForm({
               />
             </li>
             <li className="flex gap-2">
+              <span className="w-4 shrink-0"></span>
+              <DashBits
+                items={[
+                  { label: "Aadhaar No.", value: text(person?.aadhaarDisplay) || fd.aadhaar, min: "7rem" },
+                  { label: "PAN No.", value: text(person?.pan) || fd.pan, min: "7rem" },
+                ]}
+              />
+            </li>
+            <li className="flex gap-2">
               <span className="w-4 shrink-0">4.</span>
               <div className="flex-1 min-w-0">
                 <div>Present Address :</div>

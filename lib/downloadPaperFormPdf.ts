@@ -446,6 +446,14 @@ export async function buildPaperFormPdf(
     y,
     9.5,
   );
+  y = rowFields(
+    [
+      { label: "Aadhaar No.", value: text(person?.aadhaarDisplay) || text(fd.aadhaar) },
+      { label: "PAN No.", value: text(person?.pan) || text(fd.pan) },
+    ],
+    y,
+    9.5,
+  );
   write("4. Present Address :", left, y, 9.5);
   y += 4.5;
   y = lineFill("Vill. / Locality", presentLocality, y, 9.5);
@@ -571,20 +579,22 @@ export async function buildPaperFormPdf(
   };
   familyMark("Yes", familyYes(fd), left + 58);
   familyMark("No", !familyYes(fd), left + 82);
-  y += 7;
+  y += familyYes(fd) ? 2.5 : 6;
   if (familyYes(fd)) {
+    const rowH = 5.4;
+    const textDy = 3.8;
     const cols = [left, left + 10, left + 58, left + 84, left + 112, left + 154, right];
     const headers = ["Sl.", "Name of Family Members", "Relation", "Date of Birth", "Aadhaar No.", "Contact No."];
     pdf.setFont("times", "bold");
     pdf.setFontSize(8);
-    pdf.rect(left, y, width, 6);
-    for (let i = 1; i < cols.length - 1; i += 1) pdf.line(cols[i], y, cols[i], y + 6);
-    headers.forEach((h, i) => pdf.text(h, cols[i] + 1.2, y + 4.1));
-    y += 6;
+    pdf.rect(left, y, width, rowH);
+    for (let i = 1; i < cols.length - 1; i += 1) pdf.line(cols[i], y, cols[i], y + rowH);
+    headers.forEach((h, i) => pdf.text(h, cols[i] + 1.2, y + textDy));
+    y += rowH;
     pdf.setFont("times", "normal");
     familyRows(fd).forEach((member: any, idx: number) => {
-      pdf.rect(left, y, width, 6);
-      for (let i = 1; i < cols.length - 1; i += 1) pdf.line(cols[i], y, cols[i], y + 6);
+      pdf.rect(left, y, width, rowH);
+      for (let i = 1; i < cols.length - 1; i += 1) pdf.line(cols[i], y, cols[i], y + rowH);
       const cells = [
         String(idx + 1),
         text(member.name),
@@ -595,9 +605,9 @@ export async function buildPaperFormPdf(
       ];
       cells.forEach((c, i) => {
         const maxW = cols[i + 1] - cols[i] - 2.2;
-        pdf.text(pdf.splitTextToSize(c, maxW)[0] || "", cols[i] + 1.2, y + 4.1);
+        pdf.text(pdf.splitTextToSize(c, maxW)[0] || "", cols[i] + 1.2, y + textDy);
       });
-      y += 6;
+      y += rowH;
     });
     y += 5;
   }
@@ -606,7 +616,7 @@ export async function buildPaperFormPdf(
   pdf.text("19. Bank Details :", left, y);
   familyMark("Yes", bankYes(fd), left + 42);
   familyMark("No", !bankYes(fd), left + 66);
-  y += 7;
+  y += 6;
   if (bankYes(fd)) {
     y = lineFill("Bank Name", text(fd.bankName), y);
     y = rowFields(

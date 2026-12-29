@@ -204,9 +204,14 @@ export default function LoginForm() {
 
   return (
     <div className="min-h-dvh bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-100 flex items-center justify-center p-4 overflow-x-hidden">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-5 sm:p-8 border border-slate-200/80">
-        <div className="text-center mb-6">
-          <NkLogo className="mx-auto mb-4 h-20 w-20 rounded-2xl object-contain bg-black shadow-sm" />
+      <div className="relative overflow-hidden max-w-md w-full bg-white rounded-2xl shadow-xl p-5 sm:p-8 border border-slate-200/80">
+        <span className="absolute inset-x-0 top-0 z-10 h-1.5 bg-gradient-to-r from-red-600 via-orange-500 to-blue-600" aria-hidden />
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-blue-50/90 to-white" aria-hidden />
+        <div className="relative text-center mb-6">
+          <div className="relative mx-auto mb-4 flex h-32 w-32 items-center justify-center">
+            <span className="absolute inset-0 rounded-full bg-gradient-to-b from-white to-blue-50 ring-1 ring-blue-100 shadow-[0_0_0_8px_rgba(219,234,254,0.45),0_10px_30px_rgba(37,99,235,0.15)]" aria-hidden />
+            <NkLogo className="relative h-24 w-24" />
+          </div>
           <span className="text-xs uppercase tracking-widest text-blue-600 font-bold block mb-1">
             Office software
           </span>

@@ -245,7 +245,7 @@ export default function SuperAdminClient({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     {isNkCompany(company.slug) ? (
-                      <NkLogo className="h-10 w-10 rounded-lg object-contain bg-black shrink-0" />
+                      <NkLogo className="h-11 w-10" />
                     ) : (
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700 shrink-0">
                         <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />

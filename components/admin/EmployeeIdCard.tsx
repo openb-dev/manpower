@@ -57,7 +57,8 @@ export default function EmployeeIdCard({
         <div className="relative shrink-0 bg-[#0b6cb5] px-3 pb-5 pt-2.5">
           <div className="flex items-start gap-2">
             {isNkCompany(company.slug) ? (
-              <img src={NK_LOGO_SRC} alt="" className="h-[50px] w-[44px] object-contain" />
+              // Square box keeps the shield in proportion when html2canvas exports the card.
+              <img src={NK_LOGO_SRC} alt="" className="-mx-[3px] h-[50px] w-[50px] max-w-none shrink-0" />
             ) : (
               <div className="flex h-[50px] w-[44px] items-center justify-center rounded bg-white/15 text-[10px] font-black text-white">
                 {company.shortName.slice(0, 3).toUpperCase()}

@@ -411,7 +411,7 @@ export function ApplicantPaperForm({
             </div>
             <div className="flex items-start gap-2 min-w-0">
               {isNkCompany(company?.slug) ? (
-                <img src={NK_LOGO_SRC} alt="" className="h-[72px] w-[72px] object-contain bg-black shrink-0" />
+                <img src={NK_LOGO_SRC} alt="" className="h-[72px] w-[66px] object-contain shrink-0" />
               ) : null}
               <div className="min-w-0">
                 <div className="text-[16px] font-bold leading-tight">{head.name}</div>
@@ -695,7 +695,7 @@ export function ApplicantPaperForm({
                 <img
                   src={NK_LOGO_SRC}
                   alt=""
-                  className="h-12 w-12 object-contain bg-black mx-auto mb-2 block"
+                  className="h-12 w-12 object-contain mx-auto mb-2 block"
                 />
               ) : null}
               <div className="text-[22px] font-bold leading-tight">{head.name}</div>

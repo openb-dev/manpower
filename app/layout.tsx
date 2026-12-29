@@ -14,10 +14,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/favicon.ico?v=blackcat", sizes: "48x48" },
+      { url: "/icons/icon-192.png?v=shield", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=shield", sizes: "48x48" },
     ],
-    shortcut: "/favicon.ico?v=blackcat",
+    shortcut: "/favicon.ico?v=shield",
     apple: "/apple-touch-icon.png",
   },
 };

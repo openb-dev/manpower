@@ -137,9 +137,9 @@ export default function Sidebar({ company, user }: SidebarProps) {
           <Menu className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           Menu
         </button>
-        <div className="min-w-0 flex items-center gap-2">
+        <div className="min-w-0 flex items-center gap-1.5">
           {isNkCompany(company.slug) ? (
-            <NkLogo className="h-9 w-9 rounded-md object-contain bg-black shrink-0" />
+            <NkLogo className="h-10 w-10" />
           ) : null}
           <div className="min-w-0 text-right">
             <div className="text-sm font-bold text-slate-900 truncate">{company.shortName}</div>
@@ -162,11 +162,10 @@ export default function Sidebar({ company, user }: SidebarProps) {
           open ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none"
         } md:translate-x-0 md:pointer-events-auto md:w-64 shrink-0`}
       >
-        <div className="p-4 border-b border-slate-100 bg-slate-50/70 shrink-0 flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            {isNkCompany(company.slug) ? (
-              <NkLogo className="h-14 w-14 rounded-md object-contain bg-black mb-2" />
-            ) : null}
+        <div className="relative px-4 py-4 border-b border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-blue-50 shrink-0 flex items-center justify-between gap-2.5">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-600 via-orange-500 to-blue-600" aria-hidden />
+          {isNkCompany(company.slug) ? <NkLogo className="h-14 w-[52px] -mx-0.5" /> : null}
+          <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-blue-700 font-extrabold">
                 {isNkCompany(company.slug) ? null : (

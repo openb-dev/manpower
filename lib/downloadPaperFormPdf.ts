@@ -377,7 +377,7 @@ export async function buildPaperFormPdf(
     const textW = Math.max(40, textMax - logoSize - logoGap);
     if (nkLogo) {
       try {
-        pdf.addImage(nkLogo, "PNG", left, startY - 2, logoSize, logoSize);
+        pdf.addImage(nkLogo, "PNG", left, startY - 2, logoSize, logoSize, "nk-logo", "FAST");
       } catch {
         /* skip logo if the file cannot be drawn */
       }
@@ -696,7 +696,7 @@ export async function buildPaperFormPdf(
     if (nkLogo) {
       try {
         const logoSize = 14;
-        pdf.addImage(nkLogo, "PNG", pageW / 2 - logoSize / 2, hy, logoSize, logoSize);
+        pdf.addImage(nkLogo, "PNG", pageW / 2 - logoSize / 2, hy, logoSize, logoSize, "nk-logo", "FAST");
         hy += logoSize + 8;
       } catch {
         /* skip logo if the file cannot be drawn */

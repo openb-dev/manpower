@@ -101,7 +101,7 @@ async function sendSmtpEmail(
           <div style="border-bottom: 1px solid #f1f5f9; padding-bottom: 16px; margin-bottom: 24px;">
             ${
               hasLogo
-                ? `<img src="cid:nk-logo" alt="N.K. Enterprise" width="56" height="56" style="display:block;background:#000000;border-radius:8px;" />`
+                ? `<img src="cid:nk-logo" alt="N.K. Enterprise" width="60" height="60" style="display:block;border:0;" />`
                 : `<div style="display: inline-block; background: #000000; color: #ffffff; font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 8px;">NK</div>`
             }
             <h2 style="margin: 12px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a;">${copy.heading}</h2>

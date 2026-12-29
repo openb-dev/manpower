@@ -2241,7 +2241,7 @@ function ApplyPageInner() {
         <div className="max-w-5xl mx-auto px-4 h-[4.25rem] flex items-center justify-between">
           <div className="flex items-center gap-3">
             {isNkCompany(companySlug || company?.slug) ? (
-              <NkLogo className="h-11 w-11 rounded-md object-contain bg-black shadow-xs shrink-0" />
+              <NkLogo className="h-12 w-11" />
             ) : (
               <div className="w-9 h-9 rounded-lg bg-blue-600 text-white font-black flex items-center justify-center shadow-xs">
                 {(company?.shortName || "NK").replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "NK"}

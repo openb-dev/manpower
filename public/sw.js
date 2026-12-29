@@ -1,4 +1,4 @@
-const CACHE_NAME = "nk-manpower-cache-v2";
+const CACHE_NAME = "nk-manpower-cache-v3";
 const PRECACHE_ASSETS = [
   "/login",
   "/icons/icon-192.png",

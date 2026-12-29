@@ -49,7 +49,7 @@ export default function PayslipSheet({
     >
       <div className="relative border-2 border-[#000]">
         {nk ? (
-          <div className="pointer-events-none absolute left-[150px] top-[230px] h-[420px] w-[420px] opacity-[0.08]">
+          <div className="pointer-events-none absolute left-[150px] top-[230px] h-[420px] w-[420px] opacity-[0.07]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={NK_LOGO_SRC} alt="" className="h-full w-full" />
           </div>
@@ -57,7 +57,7 @@ export default function PayslipSheet({
 
         <div className="relative px-4 pb-2 pt-3 text-center">
           {nk ? (
-            <div className="mx-auto h-24 w-24">
+            <div className="mx-auto mb-2 mt-1 h-[84px] w-[84px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={NK_LOGO_SRC} alt="N.K. Enterprise logo" className="h-full w-full" />
             </div>

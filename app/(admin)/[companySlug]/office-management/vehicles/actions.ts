@@ -1,31 +1,10 @@
 "use server";
 
-import { auth } from "@/lib/auth";
-import { canEnterCompany } from "@/lib/access";
-import { prisma } from "@/lib/db";
-import { canAccessModule } from "@/lib/officeRoles";
+import { officeErrorText, requireOfficeAdmin } from "@/lib/officeAccess";
 import { VEHICLE_TABS, VehicleInputError, type VehicleEntryKind, type VehicleTab } from "@/lib/vehicles";
 import { deleteVehicleEntry, loadVehicleBook, saveVehicleEntry } from "@/modules/vehicles/services";
 
 const KINDS: VehicleEntryKind[] = ["VEHICLE", "LOG", "FUEL", "SERVICE"];
-
-async function requireOfficeAdmin(companySlug: string) {
-  const session = await auth();
-  const user = session?.user as { id?: string; role?: string; companyId?: string | null } | undefined;
-  if (!user) throw new VehicleInputError("Please log in again.");
-  const company = await prisma.company.findUnique({ where: { slug: String(companySlug) }, select: { id: true } });
-  if (!company || !canEnterCompany(user, company.id) || !canAccessModule(String(user.role), "office-admin")) {
-    throw new VehicleInputError("You do not have access to Office Management.");
-  }
-  return { companyId: company.id, userId: user.id || null };
-}
-
-/** Thrown messages are hidden in production, so errors go back as a value. */
-function errorText(error: unknown, fallback: string) {
-  if (error instanceof VehicleInputError) return error.message;
-  console.error("[vehicles]", error);
-  return fallback;
-}
 
 export async function loadVehicles(
   companySlug: string,
@@ -42,7 +21,11 @@ export async function loadVehicles(
     });
     return { ...data, error: "" };
   } catch (error) {
-    return { vehicles: [], rows: [], error: errorText(error, "Vehicles could not be loaded. Please try again.") };
+    return {
+      vehicles: [],
+      rows: [],
+      error: officeErrorText("vehicles", error, "Vehicles could not be loaded. Please try again."),
+    };
   }
 }
 
@@ -58,7 +41,7 @@ export async function saveVehicle(
     await saveVehicleEntry(companyId, userId, kind, id ? String(id) : null, input || {});
     return { error: "" };
   } catch (error) {
-    return { error: errorText(error, "This could not be saved. Please try again.") };
+    return { error: officeErrorText("vehicles", error, "This could not be saved. Please try again.") };
   }
 }
 
@@ -69,6 +52,6 @@ export async function removeVehicle(companySlug: string, kind: VehicleEntryKind,
     await deleteVehicleEntry(companyId, userId, kind, String(id));
     return { error: "" };
   } catch (error) {
-    return { error: errorText(error, "This could not be deleted. Please try again.") };
+    return { error: officeErrorText("vehicles", error, "This could not be deleted. Please try again.") };
   }
 }

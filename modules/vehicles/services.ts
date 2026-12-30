@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { dateOnly, isIsoDate } from "@/lib/dsr";
+import { MAX_MONEY, date, day, mustDate, mustNum, mustStr, n, num, pick, positive, str, type Input } from "@/lib/officeInput";
 import {
   FUEL_TYPES,
   OWNERSHIP_TYPES,
@@ -12,71 +13,11 @@ import {
   type VehicleTab,
 } from "@/lib/vehicles";
 
-type Input = Record<string, unknown>;
 type Filter = { vehicleId?: string; from?: string; to?: string };
 
-/* ---------- reading what the user typed ---------- */
-
-function str(input: Input, key: string, max = 300) {
-  return String(input[key] ?? "").trim().slice(0, max);
-}
-
-function mustStr(input: Input, key: string, label: string) {
-  const value = str(input, key);
-  if (!value) throw new VehicleInputError(`Please fill ${label}.`);
-  return value;
-}
-
-function pick(input: Input, key: string, label: string, options: string[], required = false) {
-  const value = str(input, key);
-  if (!value) {
-    if (required) throw new VehicleInputError(`Please choose ${label}.`);
-    return "";
-  }
-  if (!options.includes(value)) throw new VehicleInputError(`Please choose ${label} from the list.`);
-  return value;
-}
-
-function date(input: Input, key: string, label: string) {
-  const value = str(input, key);
-  if (!value) return null;
-  if (!isIsoDate(value)) throw new VehicleInputError(`${label} is not a valid date.`);
-  return dateOnly(value);
-}
-
-function mustDate(input: Input, key: string, label: string) {
-  const value = date(input, key, label);
-  if (!value) throw new VehicleInputError(`Please choose ${label}.`);
-  return value;
-}
-
-function num(input: Input, key: string, label: string, max: number) {
-  const raw = str(input, key).replace(/,/g, "");
-  if (!raw) return null;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) throw new VehicleInputError(`${label} must be a number, 0 or more.`);
-  if (value > max) throw new VehicleInputError(`${label} is too large. Please check it.`);
-  return value;
-}
-
 const MAX_KM = 99_999_999;
-const MAX_MONEY = 99_999_999;
-
-function mustNum(input: Input, key: string, label: string, max: number) {
-  const value = num(input, key, label, max);
-  if (value === null) throw new VehicleInputError(`Please fill ${label}.`);
-  return value;
-}
-
-function positive(value: number, label: string) {
-  if (value <= 0) throw new VehicleInputError(`${label} must be more than 0.`);
-  return value;
-}
 
 /* ---------- output ---------- */
-
-const day = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : "");
-const n = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
 function dateRange(filter: Filter) {
   const from = filter.from && isIsoDate(filter.from) ? dateOnly(filter.from) : undefined;

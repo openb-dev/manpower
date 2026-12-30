@@ -122,6 +122,9 @@ model Company {
   vehicleLogs        VehicleLog[]
   vehicleFuels       VehicleFuel[]
   vehicleServices    VehicleService[]
+  officeSalaries     OfficeSalary[]
+  officeSalaryPayments OfficeSalaryPayment[]
+  officeExpenses     OfficeExpense[]
 
   @@map("companies")
 }
@@ -442,6 +445,8 @@ model Employee {
   payslips          Payslip[]
   experienceCertificate ExperienceCertificate?
   dailyStatusReports DailyStatusReport[]
+  officeSalaries    OfficeSalary[]
+  officeSalaryPayments OfficeSalaryPayment[]
 
   @@index([companyId, status])
   @@index([companyId, kind])
@@ -1109,4 +1114,82 @@ model VehicleService {
 
   @@index([companyId, vehicleId, serviceDate])
   @@map("vehicle_services")
+}
+
+/// Salary payable to one office employee for one month — Office Management > Salary Payment.
+model OfficeSalary {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  employeeId String   @map("employee_id")
+  monthKey   String   @map("month_key") // YYYY-MM
+  payable    Decimal  @db.Decimal(14, 2)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, monthKey])
+  @@index([companyId, monthKey])
+  @@map("office_salaries")
+}
+
+/// Money paid to an office employee. A month can have several payments.
+model OfficeSalaryPayment {
+  id          String    @id @default(uuid())
+  companyId   String    @map("company_id")
+  employeeId  String    @map("employee_id")
+  monthKey    String    @map("month_key") // salary month it is paid against, YYYY-MM
+  payDate     DateTime  @map("pay_date") @db.Date
+  kind        String    // Salary | Advance | Bonus | Reimbursement
+  amount      Decimal   @db.Decimal(14, 2)
+  paymentMode String    @default("") @map("payment_mode")
+  referenceNo String    @default("") @map("reference_no")
+  paidBy      String    @default("") @map("paid_by")
+  remarks     String    @default("")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, payDate])
+  @@index([companyId, monthKey])
+  @@map("office_salary_payments")
+}
+
+/// Office bills and expenses. `head` says which Office Management book it belongs to.
+model OfficeExpense {
+  id          String    @id @default(uuid())
+  companyId   String    @map("company_id")
+  head        String    // STATIONERY | ELECTRICITY | INTERNET | OFFICE | RENT
+  expenseDate DateTime  @map("expense_date") @db.Date // bill date
+  billMonth   String    @default("") @map("bill_month") // YYYY-MM, for monthly bills
+  category    String    @default("")
+  particulars String    @default("")
+  partyName   String    @default("") @map("party_name") // shop, supplier or owner
+  accountNo   String    @default("") @map("account_no") // consumer / connection number
+  billNo      String    @default("") @map("bill_no")
+  dueDate     DateTime? @map("due_date") @db.Date
+  quantity    Decimal?  @db.Decimal(14, 3)
+  unit        String    @default("")
+  rate        Decimal?  @db.Decimal(14, 2)
+  readingFrom Decimal?  @map("reading_from") @db.Decimal(14, 2)
+  readingTo   Decimal?  @map("reading_to") @db.Decimal(14, 2)
+  amount      Decimal   @db.Decimal(14, 2)
+  paidAmount  Decimal   @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  paidOn      DateTime? @map("paid_on") @db.Date
+  paymentMode String    @default("") @map("payment_mode")
+  referenceNo String    @default("") @map("reference_no")
+  paidBy      String    @default("") @map("paid_by")
+  remarks     String    @default("")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, head, expenseDate])
+  @@map("office_expenses")
 }

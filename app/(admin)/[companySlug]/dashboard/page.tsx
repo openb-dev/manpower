@@ -26,6 +26,9 @@ import {
   Award,
   NotebookPen,
   Car,
+  BookUser,
+  Lightbulb,
+  Calculator,
 } from "lucide-react";
 import { loadDashboard } from "../actions";
 import { statusLabel } from "@/components/admin/SimpleGuide";
@@ -104,7 +107,12 @@ export default function DashboardPage() {
     { href: `/${companySlug}/office-management/employees`, label: "Employee Details", note: "Office employee register", icon: Users },
     { href: `/${companySlug}/office-management/attendance`, label: "Attendance", note: "Daily attendance of employees", icon: CalendarCheck },
     { href: `/${companySlug}/office-management/dsr`, label: "DSR", note: "Employee daily task form", icon: NotebookPen },
+    { href: `/${companySlug}/office-management/salary`, label: "Salary Payment", note: "Monthly salary, advance and bonus", icon: Wallet },
+    { href: `/${companySlug}/office-management/ledger`, label: "Individual Ledger", note: "Due, paid and balance of one employee", icon: BookUser },
+    { href: `/${companySlug}/office-management/employee-expenses`, label: "Employee Expenses", note: "Money paid to all office employees", icon: Receipt },
     { href: `/${companySlug}/office-management/vehicles`, label: "Vehicles Details", note: "History, log book, fuel, services and expenses", icon: Car },
+    { href: `/${companySlug}/office-management/expenses`, label: "Office Expenses", note: "Stationery, electricity, internet, office and rent", icon: Lightbulb },
+    { href: `/${companySlug}/office-management/total`, label: "Total Expedition", note: "Month-wise total of office expenses", icon: Calculator },
   ];
   const officeLinks = [
     { href: `/${companySlug}/emd-register`, label: "EMD Register", note: "Pre-contract earnest money — issue, maturity, release", icon: Landmark },

@@ -27,7 +27,7 @@ export const SERVICE_TYPES = [
 export const VEHICLE_PAYMENT_MODES = ["Cash", "UPI", "Online", "Card", "Credit"];
 
 /** A mistake in what the user typed — safe to show on screen. */
-export class VehicleInputError extends Error {}
+export { OfficeInputError as VehicleInputError } from "@/lib/officeInput";
 
 export function cleanRegNo(value: unknown) {
   return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

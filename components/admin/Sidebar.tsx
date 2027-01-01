@@ -88,7 +88,7 @@ export default function Sidebar({ company, user }: SidebarProps) {
   const officeLinks = [
     { href: `/${slug}/office-management/employees`, label: "Employee Details", icon: Users, module: "office-admin" as OfficeModule },
     { href: `/${slug}/office-management/attendance`, label: "Attendance", icon: CalendarCheck, module: "office-admin" as OfficeModule },
-    { href: `/${slug}/office-management/dsr`, label: "DSR", icon: NotebookPen, module: "office-admin" as OfficeModule },
+    { href: `/${slug}/office-management/dsr`, label: "DSR", icon: NotebookPen, module: "dsr" as OfficeModule },
     { href: `/${slug}/office-management/salary`, label: "Salary Payment", icon: Wallet, module: "office-admin" as OfficeModule },
     { href: `/${slug}/office-management/ledger`, label: "Individual Ledger", icon: BookUser, module: "office-admin" as OfficeModule },
     { href: `/${slug}/office-management/employee-expenses`, label: "Employee Expenses", icon: Receipt, module: "office-admin" as OfficeModule },

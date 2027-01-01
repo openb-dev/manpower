@@ -4,6 +4,9 @@ export type DsrTask = {
   details: string;
 };
 
+/** Validation error for DSR input — safe to show directly to the user. */
+export class DsrInputError extends Error {}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function text(value: unknown, max: number) {
@@ -43,12 +46,12 @@ export function sanitizeDsrTasks(raw: unknown): DsrTask[] {
     })
     .filter((task) => task.taskName || task.duration || task.details);
 
-  if (!tasks.length) throw new Error("Add at least one task.");
+  if (!tasks.length) throw new DsrInputError("Add at least one task.");
   for (const task of tasks) {
-    if (!task.taskName) throw new Error("Write the task name.");
-    if (!task.duration) throw new Error("Write the task duration.");
-    if (!task.details) throw new Error("Write the task details.");
+    if (!task.taskName) throw new DsrInputError("Write the task name.");
+    if (!task.duration) throw new DsrInputError("Write the time taken to complete the task.");
+    if (!task.details) throw new DsrInputError("Write the description.");
   }
-  if (tasks.length > 20) throw new Error("A daily report can have up to 20 tasks.");
+  if (tasks.length > 20) throw new DsrInputError("A Daily Service Record can have up to 20 tasks.");
   return tasks;
 }

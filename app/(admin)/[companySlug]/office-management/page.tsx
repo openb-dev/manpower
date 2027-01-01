@@ -34,7 +34,7 @@ export default function OfficeManagementPage() {
       icon: Users,
     },
     { href: `${base}/attendance`, title: "A. Attendance", note: "Daily attendance of employees.", icon: CalendarCheck },
-    { href: `${base}/dsr`, title: "B. DSR", note: "Each employee fills task name, duration, and details.", icon: NotebookPen },
+    { href: `${base}/dsr`, title: "B. DSR", note: "Daily Service Record — task name, time taken, and description.", icon: NotebookPen },
     { href: `${base}/salary`, title: "C. Salary Payment", note: "Monthly salary, advance and bonus paid.", icon: Wallet },
     { href: `${base}/ledger`, title: "D. Individual Ledger", note: "Due, paid and balance of one employee.", icon: BookUser },
     { href: `${base}/employee-expenses`, title: "E. Total Expenses", note: "Money paid to all office employees.", icon: Receipt },

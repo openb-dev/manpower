@@ -21,6 +21,7 @@ import {
   GEM_SKILL_CATEGORIES,
   isManpowerRole,
   isManpowerStyleRole,
+  isOfficeEmployeeRole,
   isSecurityGuardRole,
   isWorkerRole,
 } from "@/lib/gem";
@@ -2208,6 +2209,7 @@ function ApplyPageInner() {
   const guardRole = company?.jobRoles.find((role) => isSecurityGuardRole(role)) || null;
   const manpowerRole = company?.jobRoles.find((role) => isManpowerRole(role)) || null;
   const workerRole = company?.jobRoles.find((role) => isWorkerRole(role)) || null;
+  const officeEmployeeRole = company?.jobRoles.find((role) => isOfficeEmployeeRole(role)) || null;
   const manpowerStyleCategories = manpowerRole?.categories || [];
   const manpowerStyleOthers =
     manpowerStyleCategories.find((cat) => String(cat.code).toUpperCase() === "OTHERS") ||
@@ -2732,7 +2734,7 @@ function ApplyPageInner() {
                   </p>
                   <h2 className="text-xl sm:text-2xl font-black mt-1 leading-tight">Select trade / category</h2>
                   <p className="text-xs text-blue-100/90 mt-1.5">
-                    Choose Security Guard, Manpower, Worker, or Sub-Contractor.
+                    Choose Security Guard, Manpower, Worker, Office Employee, or Sub-Contractor.
                   </p>
                 </div>
                 <div className="p-6 sm:p-8 space-y-6">
@@ -2757,8 +2759,8 @@ function ApplyPageInner() {
                   ) : null}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {[guardRole, manpowerRole, workerRole].filter(Boolean).map((role) => {
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[guardRole, manpowerRole, workerRole, officeEmployeeRole].filter(Boolean).map((role) => {
                     const selected = !subContractMode && selectedRole?.id === role?.id;
                     return (
                       <button
@@ -2788,7 +2790,9 @@ function ApplyPageInner() {
                             ? "Civilian, Ex-serviceman, Lady Guard, Gunman, Others"
                             : isWorkerRole(role)
                               ? "Simple registration — name, phone and address"
-                              : "Office, trades, helpers and other manpower work"}
+                              : isOfficeEmployeeRole(role)
+                                ? "Office administrator and office-related staff (eligible for DSR)"
+                                : "Office, trades, helpers and other manpower work"}
                         </p>
                       </button>
                     );
@@ -2958,7 +2962,7 @@ function ApplyPageInner() {
                       return;
                     }
                     if (!selectedRole) {
-                      return setError("Please select Security Guard, Manpower, Worker, or Sub-Contractor.");
+                      return setError("Please select Security Guard, Manpower, Worker, Office Employee, or Sub-Contractor.");
                     }
                     if (isWorkerRole(selectedRole)) {
                       const category =
@@ -2966,6 +2970,19 @@ function ApplyPageInner() {
                         workerRole?.categories?.[0] ||
                         null;
                       if (!category) return setError("Worker category is not set up yet. Please refresh and try again.");
+                      setSelectedCategory(category);
+                      setError("");
+                      setStep("FORM");
+                      return;
+                    }
+                    if (isOfficeEmployeeRole(selectedRole)) {
+                      const category =
+                        officeEmployeeRole?.categories?.find((cat) => String(cat.code).toUpperCase() === "OTHERS") ||
+                        officeEmployeeRole?.categories?.[0] ||
+                        null;
+                      if (!category) {
+                        return setError("Office Employee category is not set up yet. Please refresh and try again.");
+                      }
                       setSelectedCategory(category);
                       setError("");
                       setStep("FORM");

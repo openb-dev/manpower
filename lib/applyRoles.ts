@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isManpowerRole, isSecurityGuardRole, isWorkerRole } from "@/lib/gem";
+import { isManpowerRole, isOfficeEmployeeRole, isSecurityGuardRole, isWorkerRole } from "@/lib/gem";
 
 const GUARD_CATEGORIES = [
   { code: "CIVILIAN", name: "Civilian" },
@@ -68,6 +68,7 @@ export async function ensureApplyRoles(companyId: string) {
 
   await ensureRoleWithOthers(companyId, "MANPOWER", "Manpower");
   await ensureRoleWithOthers(companyId, "WORKER", "Worker");
+  await ensureRoleWithOthers(companyId, "OFFICE_EMPLOYEE", "Office Employee");
 
   await prisma.jobRole.updateMany({
     where: { companyId, code: { in: ["SWEEPER", "HOUSEKEEPER"] } },
@@ -79,12 +80,17 @@ export function applyRolesForForm<
   T extends { code?: string; name?: string; categories?: Array<{ code?: string; name?: string }> },
 >(roles: T[]) {
   const visible = roles.filter(
-    (role) => isSecurityGuardRole(role) || isManpowerRole(role) || isWorkerRole(role),
+    (role) =>
+      isSecurityGuardRole(role) ||
+      isManpowerRole(role) ||
+      isWorkerRole(role) ||
+      isOfficeEmployeeRole(role),
   );
   const rank = (role: T) => {
     if (isSecurityGuardRole(role)) return 0;
     if (isManpowerRole(role)) return 1;
     if (isWorkerRole(role)) return 2;
+    if (isOfficeEmployeeRole(role)) return 3;
     return 9;
   };
   return visible

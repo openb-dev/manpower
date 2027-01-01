@@ -133,6 +133,11 @@ export function isWorkerRole(role?: { code?: string; name?: string } | null) {
   return role?.code === "WORKER" || /\bworker\b/.test(text);
 }
 
+export function isOfficeEmployeeRole(role?: { code?: string; name?: string } | null) {
+  const text = `${role?.code || ""} ${role?.name || ""}`.toLowerCase();
+  return role?.code === "OFFICE_EMPLOYEE" || /office[\s_-]?employee/.test(text);
+}
+
 /** Roles that use GeM skill / profile / experience on Step 1. */
 export function isManpowerStyleRole(role?: { code?: string; name?: string } | null) {
   return isManpowerRole(role);

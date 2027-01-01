@@ -11,6 +11,7 @@ import { applicantPhotoUrl, applicationDisplayId, applicationSerialNo, filledByA
 import AttachedDocuments from "@/components/admin/AttachedDocuments";
 import { DutySiteSelect, OTHER_SITE_VALUE, siteChoiceReady } from "@/components/admin/DutySiteSelect";
 import { CHOOSE_CATEGORY_MESSAGE, EMPLOYMENT_CATEGORIES, WAGE_BASES, isEmploymentCategory } from "@/lib/employmentCategory";
+import { isOfficeEmployeeRole } from "@/lib/gem";
 
 
 const ApplicantPaperForm = dynamic(
@@ -1330,7 +1331,7 @@ export default function ApplicantBookPage() {
                       setJoinIfsc(fd.ifsc || "");
                       setJoinBranchName(fd.branchName || "");
                       setJoinSecurityMoney(fd.securityMoney || "");
-                      setEmploymentCategory("");
+                      setEmploymentCategory(isOfficeEmployeeRole(selectedApplicant.jobRole) ? "OFFICE_EMPLOYEE" : "");
                       setSubContractId("");
                       setWageBasis("");
                       setActionError("");

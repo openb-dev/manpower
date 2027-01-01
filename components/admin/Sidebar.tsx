@@ -199,6 +199,18 @@ export default function Sidebar({ company, user }: SidebarProps) {
 
         <nav className="flex-1 overflow-y-auto min-h-0 p-3 space-y-4 text-xs font-medium [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           <div className="space-y-0.5">{visibleHome.map(navLink)}</div>
+          {officeLinks.length ? (
+            <div>
+              <div className="flex items-center justify-between px-2 pb-1.5 text-[10px] uppercase font-extrabold tracking-wider text-slate-400">
+                <span className="flex items-center gap-1.5 text-blue-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                  OFFICE ADMINISTRATION
+                </span>
+              </div>
+              <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{officeLinks.map(navLink)}</div>
+            </div>
+          ) : null}
+
           {hrmLinks.length ? (
             <div>
               <div className="flex items-center justify-between px-2 pb-1.5 text-[10px] uppercase font-extrabold tracking-wider text-slate-400">
@@ -208,18 +220,6 @@ export default function Sidebar({ company, user }: SidebarProps) {
                 </span>
               </div>
               <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{hrmLinks.map(navLink)}</div>
-            </div>
-          ) : null}
-
-          {officeLinks.length ? (
-            <div>
-              <div className="flex items-center justify-between px-2 pb-1.5 text-[10px] uppercase font-extrabold tracking-wider text-slate-400">
-                <span className="flex items-center gap-1.5 text-blue-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                  OFFICE MANAGEMENT
-                </span>
-              </div>
-              <div className="space-y-0.5 mt-1 pl-1 border-l-2 border-blue-200 ml-2">{officeLinks.map(navLink)}</div>
             </div>
           ) : null}
 
